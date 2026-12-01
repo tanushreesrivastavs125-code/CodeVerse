@@ -1375,7 +1375,7 @@ export function simulate(level, program, options = {}) {
   function resolveOperand(operand, currentLoopDepth = 0) {
     if (typeof operand === 'number') {
       if (!Number.isFinite(operand)) throw new Error('Invalid numeric value.');
-      const intVal = Math.trunc(operand);
+      const intVal = Math.trunc(operand) || 0;
       if (intVal < -10000 || intVal > 10000) {
         throw new Error(`Value out of bounds (${intVal}). Numbers must be between -10,000 and 10,000.`);
       }
@@ -1438,7 +1438,7 @@ export function simulate(level, program, options = {}) {
             if (rightVal === 0) {
               throw new Error('Division by zero is not allowed.');
             }
-            res = Math.trunc(leftVal / rightVal);
+            res = Math.trunc(leftVal / rightVal) || 0;
             break;
           default:
             throw new Error(`Unsupported arithmetic operator: "${operand.op}".`);
@@ -1446,17 +1446,17 @@ export function simulate(level, program, options = {}) {
         if (res < -10000 || res > 10000) {
           throw new Error(`Arithmetic result out of bounds (${res}). Numbers must be between -10,000 and 10,000.`);
         }
-        return res;
+        return res || 0;
       } else if (operand.type === 'midpoint') {
         const lowVal = resolveOperand(operand.low, currentLoopDepth);
         const highVal = resolveOperand(operand.high, currentLoopDepth);
-        const midVal = Math.trunc((lowVal + highVal) / 2);
+        const midVal = Math.trunc((lowVal + highVal) / 2) || 0;
         if (midVal < -10000 || midVal > 10000) {
           throw new Error(`Midpoint value out of bounds (${midVal}). Numbers must be between -10,000 and 10,000.`);
         }
         return midVal;
       } else if (operand.type === 'literal') {
-        const intVal = Math.trunc(operand.value);
+        const intVal = Math.trunc(operand.value) || 0;
         if (intVal < -10000 || intVal > 10000) {
           throw new Error(`Value out of bounds (${intVal}). Numbers must be between -10,000 and 10,000.`);
         }

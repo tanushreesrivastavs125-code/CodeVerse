@@ -86,19 +86,22 @@ export function runLevelAssessment(levelId, program) {
   }
 
   for (const fixture of assessment.fixtures) {
+    const initialVariablesOverride = {
+      [assessment.targetVar]: fixture.target,
+      [assessment.foundVar]: -1
+    };
+    if (assessment.type === 'binary') {
+      initialVariablesOverride.low = 0;
+      initialVariablesOverride.high = fixture.array.length - 1;
+    }
+
     let simOutcome;
     try {
       simOutcome = simulate(level, program, {
         isAssessmentCase: true,
         isTestCase: true,
         initialArraysOverride: { [assessment.arrayName]: [...fixture.array] },
-        initialVariablesOverride: {
-          [assessment.targetVar]: fixture.target,
-          [assessment.foundVar]: -1,
-          i: 0,
-          low: 0,
-          high: fixture.array.length - 1
-        },
+        initialVariablesOverride,
         readOnlyVariables: [assessment.targetVar],
         readOnlyArrays: [assessment.arrayName]
       });
@@ -140,7 +143,7 @@ export function runLevelAssessment(levelId, program) {
       }
 
       // Check early loop termination if required by level
-      if (level.requireSearchExit && isPresent && fixture.array.length > 1 && simOutcome.executedBreaks === 0) {
+      if (level.requireSearchExit && isPresent && fixture.array.length > 0 && simOutcome.executedBreaks === 0) {
         return {
           passed: false,
           message: `Linear search evaluation failed on test case ("${fixture.desc}"): Did not break out of loop early once target was found.`

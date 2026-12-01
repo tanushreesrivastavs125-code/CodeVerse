@@ -423,7 +423,7 @@ function _cv_div(drone, left, right) {
     drone.fail(msg);
     throw new Error(msg);
   }
-  const res = Math.trunc(left / right);
+  const res = Math.trunc(left / right) || 0;
   if (res < -10000 || res > 10000) {
     const msg = \`Arithmetic result out of bounds (\${res}). Numbers must be between -10,000 and 10,000.\`;
     drone.fail(msg);
@@ -441,6 +441,7 @@ function _cv_math_op(drone, left, op, right) {
     case '/': return _cv_div(drone, left, right);
     default: throw new Error(\`Unsupported arithmetic operator: "\${op}".\`);
   }
+  res = res || 0;
   if (res < -10000 || res > 10000) {
     const msg = \`Arithmetic result out of bounds (\${res}). Numbers must be between -10,000 and 10,000.\`;
     drone.fail(msg);
@@ -450,7 +451,7 @@ function _cv_math_op(drone, left, op, right) {
 }
 
 function _cv_midpoint(drone, low, high) {
-  const mid = Math.trunc((low + high) / 2);
+  const mid = Math.trunc((low + high) / 2) || 0;
   if (mid < -10000 || mid > 10000) {
     const msg = \`Midpoint value out of bounds (\${mid}). Numbers must be between -10,000 and 10,000.\`;
     drone.fail(msg);
@@ -1287,13 +1288,13 @@ ${mapLines}
         }
     }
 
-    public static int _cv_div(int left, int right) {
+    public static int _cv_div(long left, long right) {
         if (right == 0) {
             String msg = "Division by zero is not allowed.";
             if (drone != null) drone.fail(msg);
             throw new ArithmeticException(msg);
         }
-        long res = (long)left / (long)right;
+        long res = left / right;
         if (res < -10000 || res > 10000) {
             String msg = "Arithmetic result out of bounds (" + res + "). Numbers must be between -10,000 and 10,000.";
             if (drone != null) drone.fail(msg);
@@ -1302,12 +1303,12 @@ ${mapLines}
         return (int)res;
     }
 
-    public static int _cv_math_op(int left, String op, int right) {
+    public static int _cv_math_op(long left, String op, long right) {
         long res = 0;
         switch (op) {
-            case "+": res = (long)left + (long)right; break;
-            case "-": res = (long)left - (long)right; break;
-            case "*": res = (long)left * (long)right; break;
+            case "+": res = left + right; break;
+            case "-": res = left - right; break;
+            case "*": res = left * right; break;
             case "/": return _cv_div(left, right);
             default: throw new IllegalArgumentException("Unsupported arithmetic operator: \\"" + op + "\\".");
         }
@@ -1319,8 +1320,8 @@ ${mapLines}
         return (int)res;
     }
 
-    public static int _cv_midpoint(int low, int high) {
-        long sum = (long)low + (long)high;
+    public static int _cv_midpoint(long low, long high) {
+        long sum = low + high;
         long mid = sum / 2;
         if (mid < -10000 || mid > 10000) {
             String msg = "Midpoint value out of bounds (" + mid + "). Numbers must be between -10,000 and 10,000.";
@@ -1716,12 +1717,12 @@ public:
     }
 };
 
-static int _cv_div(int left, int right) {
+static int _cv_div(long long left, long long right) {
     if (right == 0) {
         drone.fail("Division by zero is not allowed.");
         throw std::runtime_error("Division by zero is not allowed.");
     }
-    long long res = (long long)left / (long long)right;
+    long long res = left / right;
     if (res < -10000 || res > 10000) {
         drone.fail("Arithmetic result out of bounds (" + std::to_string(res) + "). Numbers must be between -10,000 and 10,000.");
         throw std::runtime_error("Arithmetic result out of bounds (" + std::to_string(res) + "). Numbers must be between -10,000 and 10,000.");
@@ -1729,11 +1730,11 @@ static int _cv_div(int left, int right) {
     return (int)res;
 }
 
-static int _cv_math_op(int left, const std::string& op, int right) {
+static int _cv_math_op(long long left, const std::string& op, long long right) {
     long long res = 0;
-    if (op == "+") res = (long long)left + (long long)right;
-    else if (op == "-") res = (long long)left - (long long)right;
-    else if (op == "*") res = (long long)left * (long long)right;
+    if (op == "+") res = left + right;
+    else if (op == "-") res = left - right;
+    else if (op == "*") res = left * right;
     else if (op == "/") return _cv_div(left, right);
     else throw std::runtime_error("Unsupported arithmetic operator: \\"" + op + "\\".");
     if (res < -10000 || res > 10000) {
@@ -1743,8 +1744,8 @@ static int _cv_math_op(int left, const std::string& op, int right) {
     return (int)res;
 }
 
-static int _cv_midpoint(int low, int high) {
-    long long sum = (long long)low + (long long)high;
+static int _cv_midpoint(long long low, long long high) {
+    long long sum = low + high;
     long long mid = sum / 2;
     if (mid < -10000 || mid > 10000) {
         drone.fail("Midpoint value out of bounds (" + std::to_string(mid) + "). Numbers must be between -10,000 and 10,000.");
@@ -2098,14 +2099,14 @@ static void _cv_arr_set(CvArray* arr, int index, int val) {
     set_g_array(arr->name, arr->data, arr->length);
 }
 
-static int _cv_div(int left, int right) {
+static int _cv_div(long long left, long long right) {
     if (g_crashed) return 0;
     if (right == 0) {
         g_crashed = true;
         strncpy(g_crash_reason, "Division by zero is not allowed.", sizeof(g_crash_reason) - 1);
         return 0;
     }
-    long long res = (long long)left / (long long)right;
+    long long res = left / right;
     if (res < -10000 || res > 10000) {
         g_crashed = true;
         snprintf(g_crash_reason, sizeof(g_crash_reason), "Arithmetic result out of bounds (%lld). Numbers must be between -10,000 and 10,000.", res);
@@ -2114,12 +2115,12 @@ static int _cv_div(int left, int right) {
     return (int)res;
 }
 
-static int _cv_math_op(int left, const char* op, int right) {
+static int _cv_math_op(long long left, const char* op, long long right) {
     if (g_crashed) return 0;
     long long res = 0;
-    if (strcmp(op, "+") == 0) res = (long long)left + (long long)right;
-    else if (strcmp(op, "-") == 0) res = (long long)left - (long long)right;
-    else if (strcmp(op, "*") == 0) res = (long long)left * (long long)right;
+    if (strcmp(op, "+") == 0) res = left + right;
+    else if (strcmp(op, "-") == 0) res = left - right;
+    else if (strcmp(op, "*") == 0) res = left * right;
     else if (strcmp(op, "/") == 0) return _cv_div(left, right);
     else {
         g_crashed = true;
@@ -2134,9 +2135,9 @@ static int _cv_math_op(int left, const char* op, int right) {
     return (int)res;
 }
 
-static int _cv_midpoint(int low, int high) {
+static int _cv_midpoint(long long low, long long high) {
     if (g_crashed) return 0;
-    long long sum = (long long)low + (long long)high;
+    long long sum = low + high;
     long long mid = sum / 2;
     if (mid < -10000 || mid > 10000) {
         g_crashed = true;

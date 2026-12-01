@@ -201,4 +201,40 @@ describe('Search Assessment Service & Parity', () => {
     assert.equal(outcome.passed, false, 'Linear comparisons in binary search must fail efficiency budget');
     assert.match(outcome.message, /comparison budget exceeded/i);
   });
+
+  test('binary search hardcoding high = 7 for displayed example fails varied-length private fixtures', () => {
+    const hardcodedHigh = validBinarySearch.map((node) => {
+      if (node.type === 'var_set' && node.variable === 'high') {
+        return { type: 'var_set', variable: 'high', value: 7 };
+      }
+      return node;
+    });
+    const outcome = runLevelAssessment(50, hardcodedHigh);
+    assert.equal(outcome.passed, false, 'Hardcoding array upper bound high = 7 must fail on varied array sizes');
+  });
+
+  test('linear search returning last matching index instead of first fails on duplicate arrays', () => {
+    const reverseLinearSearch = [
+      { type: 'var_set', variable: 'i', value: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'codes' }, right: 1 } },
+      { type: 'var_set', variable: 'found', value: -1 },
+      {
+        type: 'while',
+        condition: { type: 'compare', left: 'i', op: '>=', right: 0 },
+        body: [
+          {
+            type: 'if',
+            condition: { type: 'compare', left: { type: 'array_get', name: 'codes', index: 'i' }, op: '==', right: 'target' },
+            body: [
+              { type: 'var_set', variable: 'found', value: 'i' },
+              { type: 'break' }
+            ]
+          },
+          { type: 'var_change', variable: 'i', amount: -1 }
+        ]
+      }
+    ];
+    const outcome = runLevelAssessment(47, reverseLinearSearch);
+    assert.equal(outcome.passed, false, 'Linear search must return first matching index on duplicates');
+    assert.match(outcome.message, /Expected first matching index 0, but received 3/i);
+  });
 });
