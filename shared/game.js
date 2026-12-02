@@ -46,7 +46,8 @@ export const DISTRICTS = [
   { id: 7, name: 'Algorithmic Core', sectors: [25, 26, 27, 28, 29, 30, 31, 32], focus: 'Variables, counters, comparisons & while loops' },
   { id: 8, name: 'Procedural Matrix', sectors: [33, 34, 35, 36, 37, 38], focus: 'Named routines, parameters, arguments & procedural composition' },
   { id: 9, name: 'Memory Matrix', sectors: [39, 40, 41, 42, 43, 44], focus: 'Fixed-length integer arrays, zero-based indexing, element updates, traversal & array processing' },
-  { id: 10, name: 'Search Matrix', sectors: [45, 46, 47, 48, 49, 50], focus: 'Linear search, early termination, sorted array properties, midpoint arithmetic, binary search bounds & search mastery' }
+  { id: 10, name: 'Search Matrix', sectors: [45, 46, 47, 48, 49, 50], focus: 'Linear search, early termination, sorted array properties, midpoint arithmetic, binary search bounds & search mastery' },
+  { id: 11, name: 'Sorting Matrix', sectors: [51, 52, 53, 54, 55, 56], focus: 'Adjacent swaps, single-pass bubbling, nested bubble sort, early-exit flags, selection sort & sorting mastery' }
 ];
 
 function generateAdvancedLevels() {
@@ -679,6 +680,136 @@ export const levels = [
       initialArrays: { coreKeys: [1, 5, 12, 18, 25, 33, 42, 59] },
       initialVariables: { target: 18, low: 0, high: 7, found: -1 }
     }
+  ),
+
+  // District 11: Sorting Matrix (Levels 51–56)
+  createLevel(
+    51,
+    'Swap Protocol',
+    'Sorting Matrix',
+    'Compare & Swap Two Cells',
+    'Compare cells[0] and cells[1] in array "cells" [9, 3]. Because 9 > 3, these two values are in the wrong order, so swap them! Then guide the drone to the portal.',
+    'Check if cells[0] > cells[1]. Inside the if block, use "swap cells[0] and cells[1]". Then move forward 3 times.',
+    ['########', '#S...G##', '########'],
+    0,
+    6,
+    {
+      difficulty: 51,
+      requireArray: true,
+      requireSwap: true,
+      requireSortedOutput: true,
+      sortingMode: 'swap',
+      initialArrays: { cells: [9, 3] }
+    }
+  ),
+  createLevel(
+    52,
+    'Bubble Pass',
+    'Sorting Matrix',
+    'Single Bubble-Sort Pass',
+    'Run ONE left-to-right pass over "values" [8, 3, 5, 1] using index j (from 0 while j < 3). Compare values[j] > values[j + 1] and swap wrong-order pairs so the largest value (8) bubbles to the right end!',
+    'Notice one pass places only the largest element (8) at the end ([3, 5, 1, 8]). Full sorting needs multiple passes!',
+    ['#########', '#S....G##', '#########'],
+    0,
+    8,
+    {
+      difficulty: 52,
+      requireArray: true,
+      requireWhile: true,
+      requireSwap: true,
+      requireBubblePass: true,
+      sortingMode: 'bubble_pass',
+      initialArrays: { values: [8, 3, 5, 1] },
+      initialVariables: { passNum: 0 }
+    }
+  ),
+  createLevel(
+    53,
+    'Full Bubble Sort',
+    'Sorting Matrix',
+    'Nested Bubble Sort',
+    'Sort "data" [6, -2, 4, -2, 1] (including negative numbers and duplicates) into ascending order! Repeat outer passNum from 0 while passNum < length - 1, shrinking the inner boundary each pass.',
+    'Use an outer while loop for passNum (0 to length - 2) and an inner while loop for j (0 to length - 2 - passNum). Swap when data[j] > data[j + 1].',
+    ['##########', '#STBB..G##', '##########'],
+    0,
+    10,
+    {
+      difficulty: 53,
+      requireArray: true,
+      requireWhile: true,
+      requireSwap: true,
+      requireNestedIteration: true,
+      requireSortedOutput: true,
+      sortingMode: 'bubble',
+      initialArrays: { data: [6, -2, 4, -2, 1] },
+      initialVariables: { passNum: 0 }
+    }
+  ),
+  createLevel(
+    54,
+    'Early-Exit Bubble Sort',
+    'Sorting Matrix',
+    'Flag-Driven Early Termination',
+    'Sort "packets" [1, 2, 3, 5, 4] without wasted passes! Set a flag swapped = 0 at the start of each pass, set swapped = 1 whenever a swap occurs, and break out of the outer loop if swapped == 0.',
+    'If a full pass makes zero swaps (swapped == 0), every element is already in ascending order, so break early!',
+    ['##########', '#S.C...G##', '##########'],
+    0,
+    8,
+    {
+      difficulty: 54,
+      requireArray: true,
+      requireWhile: true,
+      requireSwap: true,
+      requireEarlyExitFlag: true,
+      requireSortedOutput: true,
+      sortingMode: 'bubble_early',
+      initialArrays: { packets: [1, 2, 3, 5, 4] },
+      initialVariables: { passNum: 0, swapped: 1 }
+    }
+  ),
+  createLevel(
+    55,
+    'Selection Sort',
+    'Sorting Matrix',
+    'Minimum Candidate Selection',
+    'Implement selection sort on "cores" [7, -3, 4, -3, 2]! For each position i from 0 to length - 2, scan remaining cells with j = i + 1 to find the smallest value index minIdx, then swap cores[i] and cores[minIdx].',
+    'Initialize minIdx = i before the inner scan. Whenever cores[j] < cores[minIdx], update minIdx = j. Swap once after the inner loop ends.',
+    ['############', '#STBB.C..G##', '############'],
+    0,
+    12,
+    {
+      difficulty: 55,
+      requireArray: true,
+      requireWhile: true,
+      requireSwap: true,
+      requireNestedIteration: true,
+      requireSelectionSort: true,
+      requireSortedOutput: true,
+      sortingMode: 'selection',
+      initialArrays: { cores: [7, -3, 4, -3, 2] },
+      initialVariables: { i: 0, minIdx: 0 }
+    }
+  ),
+  createLevel(
+    56,
+    'Sorting Mastery Climax',
+    'Sorting Matrix',
+    'Independent Sorting Challenge',
+    'Final Sorting Mission: Sort "keys" [12, -5, 7, -5, 0, 9, 3] into ascending order using any general comparison sort! Your solution must pass backend tests (empty, duplicates, negatives, reverse-sorted), deploy the bridge, leap the hazard, collect the shard, and neutralize the guardian.',
+    'Use array length dynamically (never hardcode array size or answers). Deploy bridge, jump hazard, collect shard, fire 3 pulses, and extract.',
+    ['################', '#STBB.H.C..X.G##', '################'],
+    0,
+    16,
+    {
+      bossHealth: 3,
+      difficulty: 56,
+      requireArray: true,
+      requireWhile: true,
+      requireSortedOutput: true,
+      requireSortingMastery: true,
+      sortingMode: 'mastery',
+      initialArrays: { keys: [12, -5, 7, -5, 0, 9, 3] }
+    }
   )
 ];
 
@@ -707,7 +838,8 @@ export const VALID_COMMANDS = new Set([
   'fn_def',
   'fn_call',
   'array_init',
-  'array_set'
+  'array_set',
+  'array_swap'
 ]);
 
 export const VALID_SENSORS = new Set([
@@ -1115,6 +1247,19 @@ export function validateProgram(program, maxDepth = 8) {
         }
         validateOperand(node.index !== undefined ? node.index : 0);
         validateOperand(node.value !== undefined ? node.value : 0);
+      } else if (node.type === 'array_swap') {
+        const arrName = node.name || node.array;
+        const err = getIdentifierError(arrName);
+        if (err) throw new Error(err);
+        if (declaredVars.has(arrName)) {
+          throw new Error(`Identifier "${arrName}" is already used as a variable. Variable and array names must be distinct.`);
+        }
+        declaredArrays.add(arrName);
+        if (declaredArrays.size > MAX_ARRAYS) {
+          throw new Error(`Program exceeds the limit of ${MAX_ARRAYS} arrays.`);
+        }
+        validateOperand(node.indexA !== undefined ? node.indexA : 0);
+        validateOperand(node.indexB !== undefined ? node.indexB : 0);
       } else if (node.type === 'repeat') {
         if (!Number.isInteger(node.count) || node.count < 1 || node.count > 30) {
           throw new Error('Repeat count must be between 1 and 30.');
@@ -1216,6 +1361,7 @@ export function initialState(level) {
     variables: initVars,
     arrays: initArrs,
     comparisons: 0,
+    swaps: 0,
     event: 'ready',
     message: 'Program the drone. The city is waiting.'
   };
@@ -1261,15 +1407,24 @@ export function simulate(level, program, options = {}) {
     return copy;
   };
 
+  const initialMultisets = {};
+  const initialSortedFlags = {};
+  for (const [k, v] of Object.entries(state.arrays)) {
+    initialMultisets[k] = [...v].sort((a, b) => a - b);
+    initialSortedFlags[k] = v.every((val, idx) => idx === 0 || v[idx - 1] <= val);
+  }
+
   let ticks = 0;
   let stopped = false;
   let executedLoops = 0;
   let executedWhileLoops = 0;
+  let maxExecutedLoopDepth = 0;
   let executedSensors = 0;
   let executedVarUpdates = 0;
   let executedFunctionCalls = 0;
   let executedArrayReads = 0;
   let executedArraySets = 0;
+  let executedSwaps = 0;
   let executedArrayTraversals = 0;
   let executedBreaks = 0;
   let executedComparisons = 0;
@@ -1298,6 +1453,7 @@ export function simulate(level, program, options = {}) {
     callStack: [],
     activeRoutine: null,
     comparisons: 0,
+    swaps: 0,
     searchBounds: (state.variables.low !== undefined && state.variables.high !== undefined)
       ? {
           low: state.variables.low,
@@ -1318,6 +1474,7 @@ export function simulate(level, program, options = {}) {
       variables: { ...state.variables },
       arrays: cloneArrays(state.arrays),
       comparisons: executedComparisons,
+      swaps: executedSwaps,
       steps: isCondition ? state.steps : state.steps + 1
     };
     frames.push({
@@ -1330,6 +1487,7 @@ export function simulate(level, program, options = {}) {
       arrayRead: state.lastArrayRead ? { ...state.lastArrayRead } : null,
       collected: [...state.collected],
       comparisons: executedComparisons,
+      swaps: executedSwaps,
       lastComparison: state.lastComparison ? { ...state.lastComparison } : null,
       searchBounds: (state.variables.low !== undefined && state.variables.high !== undefined)
         ? {
@@ -1515,10 +1673,22 @@ export function simulate(level, program, options = {}) {
       if (cond.type === 'compare') {
         executedComparisons++;
         state.comparisons = executedComparisons;
+        state.lastArrayRead = null;
         const leftVal = resolveOperand(cond.left, currentLoopDepth);
+        const leftCell = cond.left && typeof cond.left === 'object' && cond.left.type === 'array_get' && state.lastArrayRead
+          ? { ...state.lastArrayRead }
+          : null;
+        state.lastArrayRead = null;
         const rightVal = resolveOperand(cond.right, currentLoopDepth);
-        const leftLabel = typeof cond.left === 'string' ? cond.left : (cond.left?.var ?? cond.left?.name ?? cond.left);
-        const rightLabel = typeof cond.right === 'string' ? cond.right : (cond.right?.var ?? cond.right?.name ?? cond.right);
+        const rightCell = cond.right && typeof cond.right === 'object' && cond.right.type === 'array_get' && state.lastArrayRead
+          ? { ...state.lastArrayRead }
+          : null;
+        const leftLabel = leftCell
+          ? `${leftCell.name}[${leftCell.index}]`
+          : (typeof cond.left === 'string' ? cond.left : (cond.left?.var ?? cond.left?.name ?? cond.left));
+        const rightLabel = rightCell
+          ? `${rightCell.name}[${rightCell.index}]`
+          : (typeof cond.right === 'string' ? cond.right : (cond.right?.var ?? cond.right?.name ?? cond.right));
         let outcome = false;
         switch (cond.op) {
           case '<': outcome = leftVal < rightVal; break;
@@ -1531,12 +1701,30 @@ export function simulate(level, program, options = {}) {
             throw new Error(`Unsupported comparison operator: "${cond.op}".`);
         }
         const text = `${leftLabel} ${cond.op} ${rightLabel} (${leftVal} ${cond.op} ${rightVal})`;
-        state.lastComparison = { left: leftLabel, leftVal, op: cond.op, right: rightLabel, rightVal, outcome };
+        state.lastComparison = {
+          left: leftLabel,
+          leftVal,
+          op: cond.op,
+          right: rightLabel,
+          rightVal,
+          outcome,
+          leftCell,
+          rightCell
+        };
         return {
           outcome,
           text,
           meta: {
-            comparison: { left: leftLabel, leftVal, op: cond.op, right: rightLabel, rightVal, outcome },
+            comparison: {
+              left: leftLabel,
+              leftVal,
+              op: cond.op,
+              right: rightLabel,
+              rightVal,
+              outcome,
+              leftCell,
+              rightCell
+            },
             outcome
           }
         };
@@ -1596,6 +1784,10 @@ export function simulate(level, program, options = {}) {
         }
 
         state.arrays[arrName] = evaluatedVals;
+        if (!(arrName in initialMultisets)) {
+          initialMultisets[arrName] = [...evaluatedVals].sort((a, b) => a - b);
+          initialSortedFlags[arrName] = evaluatedVals.every((val, idx) => idx === 0 || evaluatedVals[idx - 1] <= val);
+        }
         const initText = `Created array ${arrName} with [${evaluatedVals.join(', ')}] (${evaluatedVals.length} cells).`;
         const arrMeta = {
           arrays: cloneArrays(state.arrays),
@@ -1667,6 +1859,87 @@ export function simulate(level, program, options = {}) {
         if (node.nodeId) arrMeta.nodeId = node.nodeId;
         if (node.blockId) arrMeta.blockId = node.blockId;
         snapshot('array_set', changeText, true, arrMeta);
+        continue;
+      }
+
+      if (node.type === 'array_swap') {
+        const arrName = node.name || node.array;
+        const err = getIdentifierError(arrName);
+        if (err) throw new Error(err);
+
+        if (!(arrName in state.arrays)) {
+          throw new Error(`Array "${arrName}" must be created before swapping elements.`);
+        }
+
+        const arr = state.arrays[arrName];
+        const rawIdxA = resolveOperand(node.indexA !== undefined ? node.indexA : 0, loopDepth);
+        const rawIdxB = resolveOperand(node.indexB !== undefined ? node.indexB : 0, loopDepth);
+
+        if (!Number.isInteger(rawIdxA)) {
+          throw new Error(`Array swap index must be an integer, received: ${rawIdxA}`);
+        }
+        if (!Number.isInteger(rawIdxB)) {
+          throw new Error(`Array swap index must be an integer, received: ${rawIdxB}`);
+        }
+
+        // Validate both bounds atomically BEFORE either write so invalid swaps leave the array unchanged
+        if (rawIdxA < 0 || rawIdxA >= arr.length) {
+          throw new Error(
+            arr.length === 0
+              ? `Array index out of bounds: ${rawIdxA}. Array "${arrName}" is empty (length 0).`
+              : `Array index out of bounds: ${rawIdxA}. Array "${arrName}" has length ${arr.length}, so valid indexes are 0 to ${arr.length - 1}.`
+          );
+        }
+        if (rawIdxB < 0 || rawIdxB >= arr.length) {
+          throw new Error(
+            arr.length === 0
+              ? `Array index out of bounds: ${rawIdxB}. Array "${arrName}" is empty (length 0).`
+              : `Array index out of bounds: ${rawIdxB}. Array "${arrName}" has length ${arr.length}, so valid indexes are 0 to ${arr.length - 1}.`
+          );
+        }
+
+        if (loopDepth > 0) {
+          if (!arrayLoopAccesses.has(arrName)) {
+            arrayLoopAccesses.set(arrName, new Set());
+          }
+          arrayLoopAccesses.get(arrName).add(rawIdxA);
+          arrayLoopAccesses.get(arrName).add(rawIdxB);
+          if (arrayLoopAccesses.get(arrName).size >= 2) {
+            executedArrayTraversals++;
+          }
+        }
+
+        const valA = arr[rawIdxA];
+        const valB = arr[rawIdxB];
+        const isSameIndex = rawIdxA === rawIdxB;
+        if (!isSameIndex) {
+          arr[rawIdxA] = valB;
+          arr[rawIdxB] = valA;
+          executedSwaps++;
+        }
+
+        const swapReason = isSameIndex
+          ? `Same-index swap at ${arrName}[${rawIdxA}] (${valA}): array unchanged.`
+          : valA > valB
+          ? `Swapped ${arrName}[${rawIdxA}] (${valA}) and ${arrName}[${rawIdxB}] (${valB}): These two values are in the wrong order, so we swap them.`
+          : `Swapped ${arrName}[${rawIdxA}] (${valA}) and ${arrName}[${rawIdxB}] (${valB}).`;
+
+        const swapMeta = {
+          arrays: cloneArrays(state.arrays),
+          swaps: executedSwaps,
+          arraySwap: {
+            name: arrName,
+            indexA: rawIdxA,
+            indexB: rawIdxB,
+            valA,
+            valB,
+            swapped: !isSameIndex,
+            explanation: swapReason
+          }
+        };
+        if (node.nodeId) swapMeta.nodeId = node.nodeId;
+        if (node.blockId) swapMeta.blockId = node.blockId;
+        snapshot('array_swap', swapReason, true, swapMeta);
         continue;
       }
 
@@ -1872,6 +2145,7 @@ export function simulate(level, program, options = {}) {
 
       if (node.type === 'repeat') {
         executedLoops++;
+        maxExecutedLoopDepth = Math.max(maxExecutedLoopDepth, loopDepth + 1);
         for (let i = 0; i < node.count; i++) {
           if (stopped) break;
           const res = run(node.body, depth + 1, loopDepth + 1);
@@ -1927,6 +2201,7 @@ export function simulate(level, program, options = {}) {
             break;
           }
 
+          maxExecutedLoopDepth = Math.max(maxExecutedLoopDepth, loopDepth + 1);
           if (Array.isArray(node.body) && node.body.length > 0) {
             const res = run(node.body, depth + 1, loopDepth + 1);
             if (res?.break) break;
@@ -2078,29 +2353,76 @@ export function simulate(level, program, options = {}) {
     return search(program);
   };
 
+  const isAssessment = Boolean(options.isAssessmentCase);
+  const allArraysEmptyOrSingle = Object.values(state.arrays).every(arr => arr.length <= 1);
+  const allArraysInitiallySorted = Object.values(initialSortedFlags).every(Boolean);
+
+  let multisetMismatchName = null;
+  let unsortedArrayName = null;
+  let bubblePassMissingMaxName = null;
+  for (const [arrName, arr] of Object.entries(state.arrays)) {
+    const expectedMultiset = initialMultisets[arrName];
+    if (expectedMultiset) {
+      const currentSorted = [...arr].sort((a, b) => a - b);
+      if (
+        currentSorted.length !== expectedMultiset.length ||
+        currentSorted.some((val, idx) => val !== expectedMultiset[idx])
+      ) {
+        multisetMismatchName = arrName;
+        break;
+      }
+    }
+    if (arr.length > 1) {
+      const isSorted = arr.every((val, idx) => idx === 0 || arr[idx - 1] <= val);
+      if (!isSorted && !unsortedArrayName) {
+        unsortedArrayName = arrName;
+      }
+      const maxVal = Math.max(...arr);
+      if (arr[arr.length - 1] !== maxVal && !bubblePassMissingMaxName) {
+        bubblePassMissingMaxName = arrName;
+      }
+    }
+  }
+
   const programBlocks = countBlocks(program);
   const constraintMessage =
     level.requireArray && Object.keys(state.arrays).length === 0
       ? 'This sector requires creating and initializing an array.'
-      : level.requireArrayRead && executedArrayReads === 0
+      : level.requireArrayRead && executedArrayReads === 0 && !(isAssessment && allArraysEmptyOrSingle)
       ? 'This sector requires reading a value from an array using an index.'
       : level.requireArraySet && executedArraySets === 0
       ? 'This sector requires updating an array element.'
       : level.requireArrayTraversal && executedArrayTraversals === 0
       ? 'This sector requires traversing an array using an index counter inside a loop.'
+      : level.requireSwap && executedSwaps === 0 && !(isAssessment && allArraysInitiallySorted)
+      ? 'This sector requires swapping array elements to fix out-of-order values.'
+      : level.requireNestedIteration && maxExecutedLoopDepth < 2 && !(isAssessment && allArraysEmptyOrSingle)
+      ? 'This sector requires nested iteration (an inner comparison loop inside an outer pass loop).'
+      : level.requireEarlyExitFlag && executedBreaks === 0 && !isAssessment
+      ? 'This sector requires breaking out of the outer loop early once a pass finishes with zero swaps.'
+      : level.requireBubblePass && (executedComparisons === 0 || bubblePassMissingMaxName)
+      ? (bubblePassMissingMaxName
+        ? `Bubble pass incomplete on "${bubblePassMissingMaxName}": the largest element must move to the rightmost cell.`
+        : 'This sector requires comparing adjacent pairs during the bubble pass.')
+      : (level.requireSortedOutput || level.requireBubblePass || level.requireSortingMastery) && multisetMismatchName
+      ? `Array "${multisetMismatchName}" values were altered or replaced. Sorting must keep the exact original elements and duplicates.`
+      : (level.requireSortedOutput || level.requireSortingMastery) && unsortedArrayName
+      ? `Array "${unsortedArrayName}" is not sorted in ascending order.`
+      : level.requireSortingMastery && executedComparisons === 0 && !(isAssessment && allArraysEmptyOrSingle)
+      ? 'This sector requires comparing array elements to sort dynamically.'
       : level.requireTargetMatch && (state.variables.found === undefined || state.variables.found === -1)
       ? 'This sector requires locating the target and setting variable "found" to its index.'
       : level.requireLinearSearch && (executedArrayReads === 0 || executedWhileLoops === 0)
       ? 'This sector requires implementing linear search using an index counter and comparisons inside a while loop.'
-      : level.requireBreak && executedBreaks === 0 && (!options.isAssessmentCase || Object.values(state.arrays).some(arr => arr.includes(state.variables.target)))
+      : level.requireBreak && executedBreaks === 0 && (!isAssessment || Object.values(state.arrays).some(arr => arr.includes(state.variables.target)))
       ? 'This sector requires breaking out of the loop early once the target is found.'
-      : level.requireSearchExit && executedBreaks === 0 && (!options.isAssessmentCase || Object.values(state.arrays).some(arr => arr.includes(state.variables.target)))
+      : level.requireSearchExit && executedBreaks === 0 && (!isAssessment || Object.values(state.arrays).some(arr => arr.includes(state.variables.target)))
       ? 'This sector requires breaking out of the loop early once the target is found.'
       : level.requireBinarySearch && (executedWhileLoops === 0 || executedComparisons === 0)
       ? 'This sector requires implementing binary search using low, mid, and high bounds.'
       : level.requireSearchMastery && (executedWhileLoops === 0 || executedComparisons === 0)
       ? 'This sector requires implementing binary search to find target keys and dismantle the guardian.'
-      : !options.isAssessmentCase && level.maxComparisons && executedComparisons > level.maxComparisons
+      : !isAssessment && level.maxComparisons && executedComparisons > level.maxComparisons
       ? `Comparison limit exceeded: ${executedComparisons}/${level.maxComparisons}. Binary search should narrow the range faster.`
       : level.requireFunction && (executedFunctionCalls === 0 || executedFunctions.size === 0)
       ? 'This sector requires defining and calling a routine.'
@@ -2116,7 +2438,7 @@ export function simulate(level, program, options = {}) {
       ? 'This sector requires initializing and using a variable.'
       : level.requireVarChange && executedVarUpdates === 0
       ? 'This sector requires updating a counter variable.'
-      : level.requireWhile && (!hasCommand('while') || executedWhileLoops === 0)
+      : level.requireWhile && (!hasCommand('while') || executedWhileLoops === 0) && !(isAssessment && allArraysEmptyOrSingle)
       ? 'This sector requires an executed while loop.'
       : level.requireLoops && (!hasCommand('repeat') || executedLoops === 0)
       ? 'This sector requires an executed repeat block.'
@@ -2128,7 +2450,6 @@ export function simulate(level, program, options = {}) {
       ? `Action limit exceeded: ${state.steps}/${level.maxActions}. Plan a more efficient route.`
       : '';
 
-  const isAssessment = Boolean(options.isAssessmentCase);
   const reachedGoal = tile(state.x, state.y) === 'G';
   const collectedAll = state.collected.length === totalEnergy;
   const bossDefeated = state.bossHP === 0;
@@ -2160,6 +2481,8 @@ export function simulate(level, program, options = {}) {
     totalEnergy,
     programBlocks,
     executedComparisons,
-    executedBreaks
+    executedBreaks,
+    executedSwaps,
+    maxExecutedLoopDepth
   };
 }

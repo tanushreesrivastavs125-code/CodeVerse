@@ -11,18 +11,18 @@ import {
   diagnoseFailure
 } from '../../../shared/curriculum.js';
 
-test('Curriculum Audit: 50 Levels Complete and Mechanically Accurate', async (t) => {
-  await t.test('auditCurriculum passes with zero errors for all 50 levels', () => {
+test('Curriculum Audit: 56 Levels Complete and Mechanically Accurate', async (t) => {
+  await t.test('auditCurriculum passes with zero errors for all 56 levels', () => {
     assert.ok(Object.keys(VISUAL_LEGEND).length >= 7, 'VISUAL_LEGEND must define core mechanics');
-    assert.ok(Object.keys(BLOCK_DEFINITIONS).length >= 13, 'BLOCK_DEFINITIONS must define core blocks');
-    assert.equal(Object.keys(LEVEL_CURRICULUM).length, 50, 'LEVEL_CURRICULUM must contain 50 levels');
+    assert.ok(Object.keys(BLOCK_DEFINITIONS).length >= 14, 'BLOCK_DEFINITIONS must define core blocks');
+    assert.equal(Object.keys(LEVEL_CURRICULUM).length, 56, 'LEVEL_CURRICULUM must contain 56 levels');
     const result = auditCurriculum(levels);
     assert.equal(result.valid, true, `Audit failed: ${result.errors.join(', ')}`);
     assert.equal(result.errors.length, 0);
   });
 
   await t.test('every level contains required educational and pedagogical attributes', () => {
-    for (let id = 1; id <= 50; id++) {
+    for (let id = 1; id <= 56; id++) {
       const curriculum = getLevelCurriculum(id);
       assert.ok(curriculum, `Level ${id} curriculum must exist`);
       assert.equal(curriculum.id, id);
@@ -85,8 +85,8 @@ test('Curriculum Audit: 50 Levels Complete and Mechanically Accurate', async (t)
     assert.ok(l11.allowedBlocks.includes('cv_pulse'));
   });
 
-  await t.test('all 50 worked examples have valid AST and pass canonical simulation against demo boards', () => {
-    for (let id = 1; id <= 50; id++) {
+  await t.test('all 56 worked examples have valid AST and pass canonical simulation against demo boards', () => {
+    for (let id = 1; id <= 56; id++) {
       const curriculum = getLevelCurriculum(id);
       const { workedExample } = curriculum;
       assert.ok(workedExample, `Level ${id} must have workedExample`);

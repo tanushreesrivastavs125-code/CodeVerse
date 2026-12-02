@@ -49,6 +49,7 @@ export function generateJavaScript(ast, options = {}) {
   let hasWhile = false;
   let hasVariables = false;
   let hasArrays = false;
+  let hasSwap = false;
   let hasFunctions = false;
   let loopGuardCounter = 0;
 
@@ -64,7 +65,11 @@ export function generateJavaScript(ast, options = {}) {
   if (globalVars.length > 0) {
     if (isRunnable) {
       for (const v of globalVars) {
-        builder.addLine(0, `let ${v} = _cv_uninit('${v}', drone);`);
+        if (options.initialVariables && options.initialVariables[v] !== undefined) {
+          builder.addLine(0, `let ${v} = _cv_set(drone, '${v}', ${Math.trunc(Number(options.initialVariables[v]))});`);
+        } else {
+          builder.addLine(0, `let ${v} = _cv_uninit('${v}', drone);`);
+        }
       }
     } else {
       builder.addLine(0, `let ${globalVars.join(', ')};`);
@@ -75,7 +80,11 @@ export function generateJavaScript(ast, options = {}) {
   if (globalArrays.length > 0) {
     if (isRunnable) {
       for (const a of globalArrays) {
-        builder.addLine(0, `let ${a} = [];`);
+        if (options.initialArrays && Array.isArray(options.initialArrays[a])) {
+          builder.addLine(0, `let ${a} = _cv_arr_init(drone, '${a}', [${options.initialArrays[a].join(', ')}]);`);
+        } else {
+          builder.addLine(0, `let ${a} = [];`);
+        }
       }
     } else {
       builder.addLine(0, `let ${globalArrays.join(', ')};`);
@@ -267,6 +276,28 @@ export function generateJavaScript(ast, options = {}) {
             value: valStr
           });
         }
+      } else if (node.type === 'array_swap') {
+        hasArrays = true;
+        hasSwap = true;
+        const arrName = node.name || node.array;
+        const idxAStr = formatOperand(node.indexA !== undefined ? node.indexA : 0, 'javascript', options);
+        const idxBStr = formatOperand(node.indexB !== undefined ? node.indexB : 0, 'javascript', options);
+        const meta = {
+          blockId: node.blockId,
+          type: 'array_swap',
+          array: arrName,
+          indexA: idxAStr,
+          indexB: idxBStr
+        };
+        if (isRunnable) {
+          builder.addLine(depth, `_cv_arr_swap(drone, '${arrName}', ${arrName}, ${idxAStr}, ${idxBStr});`, node.nodeId, meta);
+        } else {
+          builder.addLine(depth, '{', node.nodeId, meta);
+          builder.addLine(depth + 1, `const temp = ${arrName}[${idxAStr}];`, node.nodeId, meta);
+          builder.addLine(depth + 1, `${arrName}[${idxAStr}] = ${arrName}[${idxBStr}];`, node.nodeId, meta);
+          builder.addLine(depth + 1, `${arrName}[${idxBStr}] = temp;`, node.nodeId, meta);
+          builder.addLine(depth, '}', node.nodeId, meta);
+        }
       } else if (node.type === 'if') {
         hasSensor = true;
         const condStr = formatCondition(node.condition, node.sensor, 'javascript', options);
@@ -352,6 +383,14 @@ export function generateJavaScript(ast, options = {}) {
       id: 'arrays',
       title: 'Arrays and Indexing',
       text: 'Arrays store a fixed list of numbers accessed by zero-based index (0 to length - 1). Access elements with array[i] and update them with array[i] = value.'
+    });
+  }
+
+  if (hasSwap) {
+    explanations.push({
+      id: 'swaps',
+      title: 'Temporary-Variable Swaps',
+      text: 'Swapping two array elements uses a temporary variable (const temp = arr[a]; arr[a] = arr[b]; arr[b] = temp;) after verifying both indexes are in bounds.'
     });
   }
 

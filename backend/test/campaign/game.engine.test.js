@@ -21,7 +21,7 @@ const repeat = (count, ...body) => ({ type: 'repeat', count, body });
 const ifSensor = (sensor, body, elseBody = []) => ({ type: 'if', sensor, body, elseBody });
 
 test('Level definitions and initial world state', () => {
-  assert.equal(levels.length, 50);
+  assert.equal(levels.length, 56);
   assert.equal(directions.length, 4);
   assert.deepEqual(directions[0], { x: 1, y: 0 }); // East
   assert.deepEqual(directions[1], { x: 0, y: 1 }); // South
@@ -368,12 +368,12 @@ test('Determinism: identical inputs yield identical frame snapshots', () => {
   assert.equal(run1.frames[3].x, 4);
 });
 
-test('50-level campaign structural integrity and district distribution', () => {
-  assert.equal(levels.length, 50);
+test('56-level campaign structural integrity and district distribution', () => {
+  assert.equal(levels.length, 56);
 
-  // Verify unique IDs 1..50
+  // Verify unique IDs 1..56
   const ids = levels.map((l) => l.id);
-  assert.deepEqual(ids, Array.from({ length: 50 }, (_, i) => i + 1));
+  assert.deepEqual(ids, Array.from({ length: 56 }, (_, i) => i + 1));
 
   // Verify map invariants: exactly one 'S', exactly one 'G', valid par
   for (const lvl of levels) {
@@ -385,7 +385,7 @@ test('50-level campaign structural integrity and district distribution', () => {
     assert.ok(lvl.par >= 1, `Level ${lvl.id} must have par >= 1`);
   }
 
-  // Verify districts taxonomy (9 districts)
+  // Verify districts taxonomy (11 districts)
   const districts = [
     { name: 'Neon Outskirts', slice: [0, 4], expectedCount: 4 },
     { name: 'Cipher District', slice: [4, 8], expectedCount: 4 },
@@ -396,7 +396,8 @@ test('50-level campaign structural integrity and district distribution', () => {
     { name: 'Algorithmic Core', slice: [24, 32], expectedCount: 8 },
     { name: 'Procedural Matrix', slice: [32, 38], expectedCount: 6 },
     { name: 'Memory Matrix', slice: [38, 44], expectedCount: 6 },
-    { name: 'Search Matrix', slice: [44, 50], expectedCount: 6 }
+    { name: 'Search Matrix', slice: [44, 50], expectedCount: 6 },
+    { name: 'Sorting Matrix', slice: [50, 56], expectedCount: 6 }
   ];
 
   for (const d of districts) {
@@ -452,7 +453,7 @@ test('Advanced sector requirements and dead branch execution guards', () => {
   assert.match(noSensorRes.message, /requires an evaluated sensor condition/);
 });
 
-test('Playable solutions for all 50 campaign levels', () => {
+test('Playable solutions for all 56 campaign levels', () => {
   const solutions1to12 = [
     [repeat(3, m)],
     [m, c, m, m, c, m],
@@ -867,10 +868,258 @@ test('Playable solutions for all 50 campaign levels', () => {
         ]
       },
       m, a, m, m, m, j, m, c, m, m, p, p, p, m, m, m
+    ],
+    51: [
+      {
+        type: 'if',
+        condition: {
+          type: 'compare',
+          left: { type: 'array_get', name: 'cells', index: 0 },
+          op: '>',
+          right: { type: 'array_get', name: 'cells', index: 1 }
+        },
+        body: [{ type: 'array_swap', name: 'cells', indexA: 0, indexB: 1 }]
+      },
+      m, m, m, m
+    ],
+    52: [
+      { type: 'var_set', variable: 'j', value: 0 },
+      {
+        type: 'while',
+        condition: { type: 'compare', left: 'j', op: '<', right: 3 },
+        body: [
+          {
+            type: 'if',
+            condition: {
+              type: 'compare',
+              left: { type: 'array_get', name: 'values', index: 'j' },
+              op: '>',
+              right: { type: 'array_get', name: 'values', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+            },
+            body: [
+              {
+                type: 'array_swap',
+                name: 'values',
+                indexA: 'j',
+                indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 }
+              }
+            ]
+          },
+          { type: 'var_change', variable: 'j', amount: 1 }
+        ]
+      },
+      m, m, m, m, m
+    ],
+    53: [
+      { type: 'var_set', variable: 'passNum', value: 0 },
+      {
+        type: 'while',
+        condition: {
+          type: 'compare',
+          left: 'passNum',
+          op: '<',
+          right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'data' }, right: 1 }
+        },
+        body: [
+          { type: 'var_set', variable: 'j', value: 0 },
+          {
+            type: 'var_set',
+            variable: 'limit',
+            value: {
+              type: 'binary_op',
+              op: '-',
+              left: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'data' }, right: 1 },
+              right: 'passNum'
+            }
+          },
+          {
+            type: 'while',
+            condition: { type: 'compare', left: 'j', op: '<', right: 'limit' },
+            body: [
+              {
+                type: 'if',
+                condition: {
+                  type: 'compare',
+                  left: { type: 'array_get', name: 'data', index: 'j' },
+                  op: '>',
+                  right: { type: 'array_get', name: 'data', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                },
+                body: [
+                  {
+                    type: 'array_swap',
+                    name: 'data',
+                    indexA: 'j',
+                    indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 }
+                  }
+                ]
+              },
+              { type: 'var_change', variable: 'j', amount: 1 }
+            ]
+          },
+          { type: 'var_change', variable: 'passNum', amount: 1 }
+        ]
+      },
+      m, a, m, m, m, m, m
+    ],
+    54: [
+      { type: 'var_set', variable: 'passNum', value: 0 },
+      {
+        type: 'while',
+        condition: {
+          type: 'compare',
+          left: 'passNum',
+          op: '<',
+          right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'packets' }, right: 1 }
+        },
+        body: [
+          { type: 'var_set', variable: 'swapped', value: 0 },
+          { type: 'var_set', variable: 'j', value: 0 },
+          {
+            type: 'var_set',
+            variable: 'limit',
+            value: {
+              type: 'binary_op',
+              op: '-',
+              left: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'packets' }, right: 1 },
+              right: 'passNum'
+            }
+          },
+          {
+            type: 'while',
+            condition: { type: 'compare', left: 'j', op: '<', right: 'limit' },
+            body: [
+              {
+                type: 'if',
+                condition: {
+                  type: 'compare',
+                  left: { type: 'array_get', name: 'packets', index: 'j' },
+                  op: '>',
+                  right: { type: 'array_get', name: 'packets', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                },
+                body: [
+                  {
+                    type: 'array_swap',
+                    name: 'packets',
+                    indexA: 'j',
+                    indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 }
+                  },
+                  { type: 'var_set', variable: 'swapped', value: 1 }
+                ]
+              },
+              { type: 'var_change', variable: 'j', amount: 1 }
+            ]
+          },
+          {
+            type: 'if',
+            condition: { type: 'compare', left: 'swapped', op: '==', right: 0 },
+            body: [{ type: 'break' }]
+          },
+          { type: 'var_change', variable: 'passNum', amount: 1 }
+        ]
+      },
+      m, m, c, m, m, m, m
+    ],
+    55: [
+      { type: 'var_set', variable: 'i', value: 0 },
+      {
+        type: 'while',
+        condition: {
+          type: 'compare',
+          left: 'i',
+          op: '<',
+          right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'cores' }, right: 1 }
+        },
+        body: [
+          { type: 'var_set', variable: 'minIdx', value: 'i' },
+          { type: 'var_set', variable: 'j', value: { type: 'binary_op', op: '+', left: 'i', right: 1 } },
+          {
+            type: 'while',
+            condition: { type: 'compare', left: 'j', op: '<', right: { type: 'array_length', name: 'cores' } },
+            body: [
+              {
+                type: 'if',
+                condition: {
+                  type: 'compare',
+                  left: { type: 'array_get', name: 'cores', index: 'j' },
+                  op: '<',
+                  right: { type: 'array_get', name: 'cores', index: 'minIdx' }
+                },
+                body: [{ type: 'var_set', variable: 'minIdx', value: 'j' }]
+              },
+              { type: 'var_change', variable: 'j', amount: 1 }
+            ]
+          },
+          {
+            type: 'if',
+            condition: { type: 'compare', left: 'minIdx', op: '!=', right: 'i' },
+            body: [{ type: 'array_swap', name: 'cores', indexA: 'i', indexB: 'minIdx' }]
+          },
+          { type: 'var_change', variable: 'i', amount: 1 }
+        ]
+      },
+      m, a, m, m, m, m, c, m, m, m
+    ],
+    56: [
+      { type: 'var_set', variable: 'passNum', value: 0 },
+      {
+        type: 'while',
+        condition: {
+          type: 'compare',
+          left: 'passNum',
+          op: '<',
+          right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'keys' }, right: 1 }
+        },
+        body: [
+          { type: 'var_set', variable: 'swapped', value: 0 },
+          { type: 'var_set', variable: 'j', value: 0 },
+          {
+            type: 'var_set',
+            variable: 'limit',
+            value: {
+              type: 'binary_op',
+              op: '-',
+              left: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'keys' }, right: 1 },
+              right: 'passNum'
+            }
+          },
+          {
+            type: 'while',
+            condition: { type: 'compare', left: 'j', op: '<', right: 'limit' },
+            body: [
+              {
+                type: 'if',
+                condition: {
+                  type: 'compare',
+                  left: { type: 'array_get', name: 'keys', index: 'j' },
+                  op: '>',
+                  right: { type: 'array_get', name: 'keys', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                },
+                body: [
+                  {
+                    type: 'array_swap',
+                    name: 'keys',
+                    indexA: 'j',
+                    indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 }
+                  },
+                  { type: 'var_set', variable: 'swapped', value: 1 }
+                ]
+              },
+              { type: 'var_change', variable: 'j', amount: 1 }
+            ]
+          },
+          {
+            type: 'if',
+            condition: { type: 'compare', left: 'swapped', op: '==', right: 0 },
+            body: [{ type: 'break' }]
+          },
+          { type: 'var_change', variable: 'passNum', amount: 1 }
+        ]
+      },
+      m, a, m, m, m, j, m, c, m, m, p, p, p, m, m, m
     ]
   };
 
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 56; i++) {
     const lvl = levels[i];
     let prog;
     if (i < 12) {
@@ -1178,4 +1427,96 @@ test('Stage E4 search mechanics: break statements, midpoint calculation, and sor
     () => simulate(lvl48, unsortedProg),
     /is not sorted in ascending order. Binary search requires sorted elements/
   );
+});
+
+test('Stage E5 sorting mechanics: atomic array_swap, constraints, and multiset integrity', () => {
+  const l1 = levels[0];
+
+  // 1. Atomic array_swap on valid indexes works and records swap telemetry
+  const validSwap = simulate(
+    { ...l1, initialArrays: { vals: [9, -3, 5] } },
+    [{ type: 'array_swap', name: 'vals', indexA: 0, indexB: 2 }]
+  );
+  assert.deepEqual(validSwap.state.arrays.vals, [5, -3, 9]);
+  assert.equal(validSwap.executedSwaps, 1);
+
+  // 2. Same-index swap leaves array untouched
+  const sameIdxSwap = simulate(
+    { ...l1, initialArrays: { vals: [4, 7] } },
+    [{ type: 'array_swap', name: 'vals', indexA: 1, indexB: 1 }]
+  );
+  assert.deepEqual(sameIdxSwap.state.arrays.vals, [4, 7]);
+  assert.equal(sameIdxSwap.executedSwaps, 0);
+
+  // 3. Out-of-bounds index in array_swap throws cleanly without mutating array
+  assert.throws(
+    () => simulate(
+      { ...l1, initialArrays: { vals: [10, 20] } },
+      [{ type: 'array_swap', name: 'vals', indexA: 0, indexB: 5 }]
+    ),
+    /Array index out of bounds: 5/
+  );
+
+  // 4. Empty-array swap rejects cleanly
+  assert.throws(
+    () => simulate(
+      { ...l1, initialArrays: { vals: [] } },
+      [{ type: 'array_swap', name: 'vals', indexA: 0, indexB: 0 }]
+    ),
+    /is empty \(length 0\)/
+  );
+
+  // 5. Replacing array contents with different sorted values violates multiset integrity
+  const lvl53 = levels[52];
+  const fakeReplaceProg = [
+    { type: 'var_set', variable: 'passNum', value: 0 },
+    {
+      type: 'while',
+      condition: { type: 'compare', left: 'passNum', op: '<', right: 1 },
+      body: [
+        { type: 'var_set', variable: 'j', value: 0 },
+        {
+          type: 'while',
+          condition: { type: 'compare', left: 'j', op: '<', right: 1 },
+          body: [
+            { type: 'array_swap', name: 'data', indexA: 0, indexB: 1 },
+            { type: 'var_change', variable: 'j', amount: 1 }
+          ]
+        },
+        { type: 'var_change', variable: 'passNum', amount: 1 }
+      ]
+    },
+    { type: 'array_init', name: 'data', values: [-2, -2, 1, 4, 99] },
+    m, a, m, m, m, m, m
+  ];
+  const fakeRes = simulate(lvl53, fakeReplaceProg);
+  assert.equal(fakeRes.passed, false);
+  assert.match(fakeRes.message, /values were altered or replaced|no longer contains/);
+
+  // 6. Bubble pass level (52) verifies largest element reached end after one pass
+  const lvl52 = levels[51];
+  const badPassProg = [
+    { type: 'var_set', variable: 'j', value: 0 },
+    {
+      type: 'while',
+      condition: { type: 'compare', left: 'j', op: '<', right: 1 },
+      body: [
+        {
+          type: 'if',
+          condition: {
+            type: 'compare',
+            left: { type: 'array_get', name: 'values', index: 'j' },
+            op: '>',
+            right: { type: 'array_get', name: 'values', index: 1 }
+          },
+          body: [{ type: 'array_swap', name: 'values', indexA: 0, indexB: 1 }]
+        },
+        { type: 'var_change', variable: 'j', amount: 1 }
+      ]
+    },
+    m, m, m, m, m
+  ];
+  const badPassRes = simulate(lvl52, badPassProg);
+  assert.equal(badPassRes.passed, false);
+  assert.match(badPassRes.message, /Bubble pass incomplete|largest element must move to the rightmost cell/i);
 });

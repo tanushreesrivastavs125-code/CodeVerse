@@ -1,14 +1,10 @@
 import { useEffect, useMemo } from 'react';
+import { DISTRICTS } from '../../../../../shared/game.js';
 
-const DISTRICTS_CONFIG = [
-  { id: 1, name: 'Neon Outskirts', sectorRange: [1, 4], focus: 'Sequences, collection, turns & loops' },
-  { id: 2, name: 'Cipher District', sectorRange: [5, 8], focus: 'Jumps, terminals, bridges & conditions' },
-  { id: 3, name: 'Firewall Core', sectorRange: [9, 12], focus: 'Sensors, combined mechanics & guardian combat' },
-  { id: 4, name: 'Shadow Network', sectorRange: [13, 16], focus: 'Longer routes, multiple objectives & advanced loops' },
-  { id: 5, name: 'Quantum Grid', sectorRange: [17, 20], focus: 'Adaptive programs, sensor decisions & tight efficiency' },
-  { id: 6, name: 'Singularity', sectorRange: [21, 24], focus: 'Expert combinations, demanding routes & final 8-point guardian' },
-  { id: 7, name: 'Algorithmic Core', sectorRange: [25, 32], focus: 'Variables, counters, comparisons & while loops' }
-];
+const DISTRICTS_CONFIG = DISTRICTS.map((d) => ({
+  ...d,
+  sectorRange: [d.sectors[0], d.sectors[d.sectors.length - 1]]
+}));
 
 /**
  * CampaignSelectorModal renders the full 6-district campaign dossier,
@@ -106,7 +102,7 @@ export function CampaignSelectorModal({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', paddingBottom: '1rem', borderBottom: '1px solid rgba(75, 85, 99, 0.3)' }}>
           <div>
             <div style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: 'var(--accent-cyan)', letterSpacing: '0.08em' }}>
-              AUTONOMOUS DRONE CAMPAIGN // 6 DISTRICTS • 24 SECTORS
+              AUTONOMOUS DRONE CAMPAIGN // {DISTRICTS_CONFIG.length} DISTRICTS • {totalLevels} SECTORS
             </div>
             <h2 id="campaign-modal-title" style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
               Flight Matrix Navigation

@@ -61,7 +61,9 @@ function resolveLevelMeta(level) {
     direction,
     par,
     bossHP,
-    totalEnergy
+    totalEnergy,
+    initialArrays: lvl.initialArrays && typeof lvl.initialArrays === 'object' ? lvl.initialArrays : {},
+    initialVariables: lvl.initialVariables && typeof lvl.initialVariables === 'object' ? lvl.initialVariables : {}
   };
 }
 
@@ -74,7 +76,12 @@ function resolveLevelMeta(level) {
  */
 export function buildJavaScriptRunnable(ast, level = DEFAULT_LEVEL) {
   const meta = resolveLevelMeta(level);
-  const codeRes = generateJavaScript(ast, { includeHeader: false, boundedLoops: true });
+  const codeRes = generateJavaScript(ast, {
+    includeHeader: false,
+    boundedLoops: true,
+    initialArrays: meta.initialArrays,
+    initialVariables: meta.initialVariables
+  });
   const mapJson = JSON.stringify(meta.map);
 
   return `#!/usr/bin/env node
@@ -121,6 +128,7 @@ class ConsoleDroneSimulator {
     this.crashReason = null;
     this.variables = {};
     this.arrays = {};
+    this.swaps = 0;
     this.totalEnergy = lvl.map.join('').split('C').length - 1;
   }
 
@@ -417,6 +425,35 @@ function _cv_arr_set(drone, name, arr, index, val) {
   return arr[index];
 }
 
+function _cv_arr_swap(drone, name, arr, indexA, indexB) {
+  if (indexA && typeof indexA === 'object' && typeof indexA.valueOf === 'function') {
+    indexA = indexA.valueOf();
+  }
+  if (indexB && typeof indexB === 'object' && typeof indexB.valueOf === 'function') {
+    indexB = indexB.valueOf();
+  }
+  if (!Array.isArray(arr) || arr.length === 0) {
+    const msg = \`Array index out of bounds: \${indexA}. Array "\${name}" is empty (length 0).\`;
+    drone.fail(msg);
+    throw new Error(msg);
+  }
+  if (!Number.isInteger(indexA) || indexA < 0 || indexA >= arr.length) {
+    const msg = \`Array index out of bounds: \${indexA}. Array "\${name}" has length \${arr.length}, so valid indexes are 0 to \${arr.length - 1}.\`;
+    drone.fail(msg);
+    throw new Error(msg);
+  }
+  if (!Number.isInteger(indexB) || indexB < 0 || indexB >= arr.length) {
+    const msg = \`Array index out of bounds: \${indexB}. Array "\${name}" has length \${arr.length}, so valid indexes are 0 to \${arr.length - 1}.\`;
+    drone.fail(msg);
+    throw new Error(msg);
+  }
+  const temp = arr[indexA];
+  arr[indexA] = arr[indexB];
+  arr[indexB] = temp;
+  drone.arrays[name] = [...arr];
+  drone.swaps = (drone.swaps || 0) + 1;
+}
+
 function _cv_div(drone, left, right) {
   if (right === 0) {
     const msg = 'Division by zero is not allowed.';
@@ -547,7 +584,8 @@ function main() {
     bossHP: drone.bossHP,
     passed: outcome.passed,
     variables: drone.variables,
-    arrays: drone.arrays
+    arrays: drone.arrays,
+    swaps: drone.swaps
   }));
 }
 
@@ -564,7 +602,12 @@ main();
  */
 export function buildPythonRunnable(ast, level = DEFAULT_LEVEL) {
   const meta = resolveLevelMeta(level);
-  const codeRes = generatePython(ast, { includeHeader: false, boundedLoops: true });
+  const codeRes = generatePython(ast, {
+    includeHeader: false,
+    boundedLoops: true,
+    initialArrays: meta.initialArrays,
+    initialVariables: meta.initialVariables
+  });
   const mapStr = JSON.stringify(meta.map);
 
   return `#!/usr/bin/env python3
@@ -611,6 +654,7 @@ class ConsoleDroneSimulator:
         self.crash_reason = None
         self.variables = {}
         self.arrays = {}
+        self.swaps = 0
         self.total_energy = sum(row.count("C") for row in lvl["map"])
 
     def tile(self, x, y):
@@ -867,6 +911,29 @@ def _cv_arr_set(drone, name, arr, index, val):
     arr[index] = val
     drone.arrays[name] = list(arr)
 
+def _cv_arr_swap(drone, name, arr, index_a, index_b):
+    if isinstance(index_a, _CvUninit):
+        index_a._fail()
+    if isinstance(index_b, _CvUninit):
+        index_b._fail()
+    if not isinstance(arr, list) or len(arr) == 0:
+        msg = f'Array index out of bounds: {index_a}. Array "{name}" is empty (length 0).'
+        drone.fail(msg)
+        raise IndexError(msg)
+    if not isinstance(index_a, int) or isinstance(index_a, bool) or index_a < 0 or index_a >= len(arr):
+        msg = f'Array index out of bounds: {index_a}. Array "{name}" has length {len(arr)}, so valid indexes are 0 to {len(arr) - 1}.'
+        drone.fail(msg)
+        raise IndexError(msg)
+    if not isinstance(index_b, int) or isinstance(index_b, bool) or index_b < 0 or index_b >= len(arr):
+        msg = f'Array index out of bounds: {index_b}. Array "{name}" has length {len(arr)}, so valid indexes are 0 to {len(arr) - 1}.'
+        drone.fail(msg)
+        raise IndexError(msg)
+    _temp = arr[index_a]
+    arr[index_a] = arr[index_b]
+    arr[index_b] = _temp
+    drone.arrays[name] = list(arr)
+    drone.swaps += 1
+
 def _cv_div(drone, left, right):
     if right == 0:
         msg = 'Division by zero is not allowed.'
@@ -989,7 +1056,8 @@ def main():
         "bossHP": drone.boss_hp,
         "passed": outcome["passed"],
         "variables": drone.variables,
-        "arrays": drone.arrays
+        "arrays": drone.arrays,
+        "swaps": drone.swaps
     }))
 
 if __name__ == "__main__":
@@ -1043,6 +1111,7 @@ ${mapLines}
         public Set<String> collected = new HashSet<>();
         public boolean bridge = false;
         public int bossHP = ${meta.bossHP};
+        public int swaps = 0;
 
         private static final int[][] DIRS = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
 
@@ -1288,6 +1357,31 @@ ${mapLines}
         }
     }
 
+    public static void _cv_arr_swap(String name, int[] arr, int indexA, int indexB) {
+        if (arr == null || arr.length == 0) {
+            String msg = "Array index out of bounds: " + indexA + ". Array \\"" + name + "\\" is empty (length 0).";
+            if (drone != null) drone.fail(msg);
+            throw new IllegalStateException(msg);
+        }
+        if (indexA < 0 || indexA >= arr.length) {
+            String msg = "Array index out of bounds: " + indexA + ". Array \\"" + name + "\\" has length " + arr.length + ", so valid indexes are 0 to " + (arr.length - 1) + ".";
+            if (drone != null) drone.fail(msg);
+            throw new IllegalStateException(msg);
+        }
+        if (indexB < 0 || indexB >= arr.length) {
+            String msg = "Array index out of bounds: " + indexB + ". Array \\"" + name + "\\" has length " + arr.length + ", so valid indexes are 0 to " + (arr.length - 1) + ".";
+            if (drone != null) drone.fail(msg);
+            throw new IllegalStateException(msg);
+        }
+        int temp = arr[indexA];
+        arr[indexA] = arr[indexB];
+        arr[indexB] = temp;
+        if (drone != null) {
+            drone.arrays.put(name, arr.clone());
+            drone.swaps++;
+        }
+    }
+
     public static int _cv_div(long left, long right) {
         if (right == 0) {
             String msg = "Division by zero is not allowed.";
@@ -1339,8 +1433,8 @@ ${codeRes.functionsCode ? codeRes.functionsCode.split('\n').map(l => '    ' + l)
     public static void runLearnerProgram(Drone droneArg) {
         drone = droneArg;
         _cv_call_stack.clear();
-${codeRes.globalVars && codeRes.globalVars.length ? codeRes.globalVars.map(v => `        ${v} = null;`).join('\n') : ''}
-${codeRes.globalArrays && codeRes.globalArrays.length ? codeRes.globalArrays.map(a => `        ${a} = new int[0];`).join('\n') : ''}
+${codeRes.globalVars && codeRes.globalVars.length ? codeRes.globalVars.map(v => meta.initialVariables[v] !== undefined ? `        ${v} = drone.varSet("${v}", ${Math.trunc(Number(meta.initialVariables[v]))});` : `        ${v} = null;`).join('\n') : ''}
+${codeRes.globalArrays && codeRes.globalArrays.length ? codeRes.globalArrays.map(a => Array.isArray(meta.initialArrays[a]) ? `        ${a} = new int[]{${meta.initialArrays[a].join(', ')}}; drone.arrays.put("${a}", ${a}.clone());` : `        ${a} = new int[0];`).join('\n') : ''}
 ${codeRes.bodyCode ? codeRes.bodyCode.split('\n').map(line => '        ' + line).join('\n') : ''}
     }
 
@@ -1379,8 +1473,8 @@ ${codeRes.bodyCode ? codeRes.bodyCode.split('\n').map(line => '        ' + line)
 
         System.out.println(String.format(
             java.util.Locale.US,
-            "__CV_RESULT__={\\"x\\":%d,\\"y\\":%d,\\"dir\\":%d,\\"steps\\":%d,\\"crashed\\":%b,\\"crashReason\\":\\"%s\\",\\"collected\\":%d,\\"bridge\\":%b,\\"bossHP\\":%d,\\"passed\\":%b,\\"variables\\":%s,\\"arrays\\":%s}",
-            drone.x, drone.y, drone.dir, drone.steps, drone.crashed, (drone.crashReason == null ? "" : drone.crashReason.replace("\\"", "'")), drone.collected.size(), drone.bridge, drone.bossHP, passed, varsJson.toString(), arrsJson.toString()
+            "__CV_RESULT__={\\"x\\":%d,\\"y\\":%d,\\"dir\\":%d,\\"steps\\":%d,\\"crashed\\":%b,\\"crashReason\\":\\"%s\\",\\"collected\\":%d,\\"bridge\\":%b,\\"bossHP\\":%d,\\"passed\\":%b,\\"variables\\":%s,\\"arrays\\":%s,\\"swaps\\":%d}",
+            drone.x, drone.y, drone.dir, drone.steps, drone.crashed, (drone.crashReason == null ? "" : drone.crashReason.replace("\\"", "'")), drone.collected.size(), drone.bridge, drone.bossHP, passed, varsJson.toString(), arrsJson.toString(), drone.swaps
         ));
     }
 }
@@ -1440,6 +1534,7 @@ public:
     std::set<std::pair<int, int>> collected;
     bool bridge = false;
     int bossHP = ${meta.bossHP};
+    int swaps = 0;
     std::map<std::string, int> variables;
     std::map<std::string, std::vector<int>> arrays;
 
@@ -1709,6 +1804,28 @@ public:
         data[index] = val;
         drone.arrays[name] = data;
     }
+    void swap(int indexA, int indexB) {
+        if (data.empty()) {
+            std::string msg = "Array index out of bounds: " + std::to_string(indexA) + ". Array \\"" + name + "\\" is empty (length 0).";
+            drone.fail(msg);
+            throw std::runtime_error(msg);
+        }
+        if (indexA < 0 || indexA >= (int)data.size()) {
+            std::string msg = "Array index out of bounds: " + std::to_string(indexA) + ". Array \\"" + name + "\\" has length " + std::to_string(data.size()) + ", so valid indexes are 0 to " + std::to_string(data.size() - 1) + ".";
+            drone.fail(msg);
+            throw std::runtime_error(msg);
+        }
+        if (indexB < 0 || indexB >= (int)data.size()) {
+            std::string msg = "Array index out of bounds: " + std::to_string(indexB) + ". Array \\"" + name + "\\" has length " + std::to_string(data.size()) + ", so valid indexes are 0 to " + std::to_string(data.size() - 1) + ".";
+            drone.fail(msg);
+            throw std::runtime_error(msg);
+        }
+        int temp = data[indexA];
+        data[indexA] = data[indexB];
+        data[indexB] = temp;
+        drone.arrays[name] = data;
+        drone.swaps++;
+    }
     int size() const {
         return (int)data.size();
     }
@@ -1763,8 +1880,8 @@ ${codeRes.functionsCode || ''}
 
 void runLearnerProgram() {
     _cv_call_stack.clear();
-${codeRes.globalVars && codeRes.globalVars.length ? codeRes.globalVars.map(v => `    ${v}.reset();`).join('\n') : ''}
-${codeRes.globalArrays && codeRes.globalArrays.length ? codeRes.globalArrays.map(a => `    ${a}.clear();`).join('\n') : ''}
+${codeRes.globalVars && codeRes.globalVars.length ? codeRes.globalVars.map(v => meta.initialVariables[v] !== undefined ? `    ${v}.reset(); ${v} = (long long)${Math.trunc(Number(meta.initialVariables[v]))};` : `    ${v}.reset();`).join('\n') : ''}
+${codeRes.globalArrays && codeRes.globalArrays.length ? codeRes.globalArrays.map(a => Array.isArray(meta.initialArrays[a]) ? `    ${a}.init({${meta.initialArrays[a].join(', ')}});` : `    ${a}.clear();`).join('\n') : ''}
 ${codeRes.bodyCode ? codeRes.bodyCode.split('\n').map(line => '    ' + line).join('\n') : ''}
 }
 
@@ -1821,6 +1938,7 @@ int main() {
               << ",\\"passed\\":" << (passed ? "true" : "false")
               << ",\\"variables\\":" << varsJson
               << ",\\"arrays\\":" << arrsJson
+              << ",\\"swaps\\":" << drone.swaps
               << "}" << std::endl;
     return 0;
 }
@@ -1876,6 +1994,7 @@ static char g_crash_reason[256] = "";
 static bool g_bridge = false;
 static int g_boss_hp = ${meta.bossHP};
 static int g_collected = 0;
+static int g_swaps = 0;
 static bool g_collected_grid[64][64] = {{false}};
 
 static char tile_at(int x, int y) {
@@ -2099,6 +2218,30 @@ static void _cv_arr_set(CvArray* arr, int index, int val) {
     set_g_array(arr->name, arr->data, arr->length);
 }
 
+static void _cv_arr_swap(CvArray* arr, int index_a, int index_b) {
+    if (g_crashed) return;
+    if (arr->length == 0) {
+        g_crashed = true;
+        snprintf(g_crash_reason, sizeof(g_crash_reason), "Array index out of bounds: %d. Array \\"%s\\" is empty (length 0).", index_a, arr->name);
+        return;
+    }
+    if (index_a < 0 || index_a >= arr->length) {
+        g_crashed = true;
+        snprintf(g_crash_reason, sizeof(g_crash_reason), "Array index out of bounds: %d. Array \\"%s\\" has length %d, so valid indexes are 0 to %d.", index_a, arr->name, arr->length, arr->length - 1);
+        return;
+    }
+    if (index_b < 0 || index_b >= arr->length) {
+        g_crashed = true;
+        snprintf(g_crash_reason, sizeof(g_crash_reason), "Array index out of bounds: %d. Array \\"%s\\" has length %d, so valid indexes are 0 to %d.", index_b, arr->name, arr->length, arr->length - 1);
+        return;
+    }
+    int temp = arr->data[index_a];
+    arr->data[index_a] = arr->data[index_b];
+    arr->data[index_b] = temp;
+    set_g_array(arr->name, arr->data, arr->length);
+    g_swaps++;
+}
+
 static int _cv_div(long long left, long long right) {
     if (g_crashed) return 0;
     if (right == 0) {
@@ -2248,7 +2391,8 @@ ${codeRes.functionsCode || ''}
 void run_learner_program(void) {
     g_cv_call_depth = 0;
     g_arrays_count = 0;
-${codeRes.globalVars && codeRes.globalVars.length ? codeRes.globalVars.map(v => `    ${v} = _cv_var_init("${v}");`).join('\n') : ''}
+${codeRes.globalVars && codeRes.globalVars.length ? codeRes.globalVars.map(v => meta.initialVariables[v] !== undefined ? `    ${v} = _cv_var_init("${v}"); _cv_var_set(&${v}, ${Math.trunc(Number(meta.initialVariables[v]))});` : `    ${v} = _cv_var_init("${v}");`).join('\n') : ''}
+${codeRes.globalArrays && codeRes.globalArrays.length ? codeRes.globalArrays.map(a => Array.isArray(meta.initialArrays[a]) ? `    { int _init_vals[] = { ${meta.initialArrays[a].length ? meta.initialArrays[a].join(', ') : '0'} }; _cv_arr_init(&${a}, "${a}", _init_vals, ${meta.initialArrays[a].length}); }` : '').filter(Boolean).join('\n') : ''}
 ${codeRes.bodyCode ? codeRes.bodyCode.split('\n').map(line => '    ' + line).join('\n') : ''}
 }
 
@@ -2293,7 +2437,7 @@ int main(void) {
         if (safe_reason[i] == '"') safe_reason[i] = 39;
     }
 
-    printf("__CV_RESULT__={\\"x\\":%d,\\"y\\":%d,\\"dir\\":%d,\\"steps\\":%d,\\"crashed\\":%s,\\"crashReason\\":\\"%s\\",\\"collected\\":%d,\\"bridge\\":%s,\\"bossHP\\":%d,\\"passed\\":%s,\\"variables\\":%s,\\"arrays\\":%s}\\n",
+    printf("__CV_RESULT__={\\"x\\":%d,\\"y\\":%d,\\"dir\\":%d,\\"steps\\":%d,\\"crashed\\":%s,\\"crashReason\\":\\"%s\\",\\"collected\\":%d,\\"bridge\\":%s,\\"bossHP\\":%d,\\"passed\\":%s,\\"variables\\":%s,\\"arrays\\":%s,\\"swaps\\":%d}\\n",
         g_x, g_y, g_dir, g_steps,
         g_crashed ? "true" : "false",
         safe_reason,
@@ -2302,7 +2446,8 @@ int main(void) {
         g_boss_hp,
         passed ? "true" : "false",
         vars_json,
-        arrs_json
+        arrs_json,
+        g_swaps
     );
     return 0;
 }

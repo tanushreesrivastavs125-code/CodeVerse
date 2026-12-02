@@ -763,6 +763,199 @@ describe('Stage D: Multi-Language Executable Exports Compilation & Semantic Veri
         { type: 'var_set', variable: 'mul_b', value: 10000 },
         { type: 'var_set', variable: 'mul_over', value: { type: 'binary_op', op: '*', left: 'mul_a', right: 'mul_b' } }
       ]
+    },
+    {
+      name: 'Stage E5 adjacent array_swap on initialArrays [9, 3]',
+      level: { ...levels[0], initialArrays: { cells: [9, 3] } },
+      program: [
+        {
+          type: 'if',
+          condition: {
+            type: 'compare',
+            left: { type: 'array_get', name: 'cells', index: 0 },
+            op: '>',
+            right: { type: 'array_get', name: 'cells', index: 1 }
+          },
+          body: [{ type: 'array_swap', name: 'cells', indexA: 0, indexB: 1 }]
+        },
+        { type: 'move' },
+        { type: 'move' },
+        { type: 'move' }
+      ]
+    },
+    {
+      name: 'Stage E5 same-index array_swap leaves array unchanged',
+      level: levels[0],
+      program: [
+        { type: 'array_init', name: 'vals', values: [4, 8, -1] },
+        { type: 'array_swap', name: 'vals', indexA: 1, indexB: 1 },
+        { type: 'move' },
+        { type: 'move' },
+        { type: 'move' }
+      ]
+    },
+    {
+      name: 'Stage E5 out-of-bounds second swap index fails safely without partial write',
+      level: levels[0],
+      expectCrash: true,
+      expectedReason: 'out of bounds',
+      program: [
+        { type: 'array_init', name: 'vals', values: [10, 20] },
+        { type: 'array_swap', name: 'vals', indexA: 0, indexB: 5 }
+      ]
+    },
+    {
+      name: 'Stage E5 nested bubble sort handles duplicates and negative numbers',
+      level: levels[0],
+      program: [
+        { type: 'array_init', name: 'data', values: [6, -2, 4, -2, 1] },
+        { type: 'var_set', variable: 'passNum', value: 0 },
+        {
+          type: 'while',
+          condition: {
+            type: 'compare',
+            left: 'passNum',
+            op: '<',
+            right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'data' }, right: 1 }
+          },
+          body: [
+            { type: 'var_set', variable: 'j', value: 0 },
+            {
+              type: 'var_set',
+              variable: 'limit',
+              value: {
+                type: 'binary_op',
+                op: '-',
+                left: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'data' }, right: 1 },
+                right: 'passNum'
+              }
+            },
+            {
+              type: 'while',
+              condition: { type: 'compare', left: 'j', op: '<', right: 'limit' },
+              body: [
+                {
+                  type: 'if',
+                  condition: {
+                    type: 'compare',
+                    left: { type: 'array_get', name: 'data', index: 'j' },
+                    op: '>',
+                    right: { type: 'array_get', name: 'data', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                  },
+                  body: [{ type: 'array_swap', name: 'data', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } }]
+                },
+                { type: 'var_change', variable: 'j', amount: 1 }
+              ]
+            },
+            { type: 'var_change', variable: 'passNum', amount: 1 }
+          ]
+        },
+        { type: 'move' },
+        { type: 'move' },
+        { type: 'move' }
+      ]
+    },
+    {
+      name: 'Stage E5 selection sort sorts negatives and duplicates cleanly',
+      level: levels[0],
+      program: [
+        { type: 'array_init', name: 'cores', values: [7, -3, 4, -3, 2] },
+        { type: 'var_set', variable: 'i', value: 0 },
+        {
+          type: 'while',
+          condition: {
+            type: 'compare',
+            left: 'i',
+            op: '<',
+            right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'cores' }, right: 1 }
+          },
+          body: [
+            { type: 'var_set', variable: 'minIdx', value: 'i' },
+            { type: 'var_set', variable: 'j', value: { type: 'binary_op', op: '+', left: 'i', right: 1 } },
+            {
+              type: 'while',
+              condition: { type: 'compare', left: 'j', op: '<', right: { type: 'array_length', name: 'cores' } },
+              body: [
+                {
+                  type: 'if',
+                  condition: {
+                    type: 'compare',
+                    left: { type: 'array_get', name: 'cores', index: 'j' },
+                    op: '<',
+                    right: { type: 'array_get', name: 'cores', index: 'minIdx' }
+                  },
+                  body: [{ type: 'var_set', variable: 'minIdx', value: 'j' }]
+                },
+                { type: 'var_change', variable: 'j', amount: 1 }
+              ]
+            },
+            {
+              type: 'if',
+              condition: { type: 'compare', left: 'minIdx', op: '!=', right: 'i' },
+              body: [{ type: 'array_swap', name: 'cores', indexA: 'i', indexB: 'minIdx' }]
+            },
+            { type: 'var_change', variable: 'i', amount: 1 }
+          ]
+        },
+        { type: 'move' },
+        { type: 'move' },
+        { type: 'move' }
+      ]
+    },
+    {
+      name: 'Stage E5 early-exit bubble sort performs zero swaps on already-sorted input',
+      level: levels[0],
+      program: [
+        { type: 'array_init', name: 'packets', values: [1, 2, 3, 4, 5] },
+        { type: 'var_set', variable: 'passNum', value: 0 },
+        {
+          type: 'while',
+          condition: {
+            type: 'compare',
+            left: 'passNum',
+            op: '<',
+            right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'packets' }, right: 1 }
+          },
+          body: [
+            { type: 'var_set', variable: 'swapped', value: 0 },
+            { type: 'var_set', variable: 'j', value: 0 },
+            {
+              type: 'while',
+              condition: {
+                type: 'compare',
+                left: 'j',
+                op: '<',
+                right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'packets' }, right: 1 }
+              },
+              body: [
+                {
+                  type: 'if',
+                  condition: {
+                    type: 'compare',
+                    left: { type: 'array_get', name: 'packets', index: 'j' },
+                    op: '>',
+                    right: { type: 'array_get', name: 'packets', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                  },
+                  body: [
+                    { type: 'array_swap', name: 'packets', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } },
+                    { type: 'var_set', variable: 'swapped', value: 1 }
+                  ]
+                },
+                { type: 'var_change', variable: 'j', amount: 1 }
+              ]
+            },
+            {
+              type: 'if',
+              condition: { type: 'compare', left: 'swapped', op: '==', right: 0 },
+              body: [{ type: 'break' }]
+            },
+            { type: 'var_change', variable: 'passNum', amount: 1 }
+          ]
+        },
+        { type: 'move' },
+        { type: 'move' },
+        { type: 'move' }
+      ]
     }
   ];
 

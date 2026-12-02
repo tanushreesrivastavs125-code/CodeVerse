@@ -521,7 +521,64 @@ describe('Campaign & Game API Contracts (/api/game)', () => {
       assert.equal(body.data.length, levels.length);
       for (const lvl of body.data) {
         assert.equal(lvl.searchCases, undefined, `Level ${lvl.id} must not leak private searchCases in API response`);
+        assert.equal(lvl.sortingCases, undefined, `Level ${lvl.id} must not leak private sortingCases in API response`);
+        assert.equal(lvl.assessment, undefined, `Level ${lvl.id} must not leak assessment config in API response`);
       }
+    });
+
+    test('POST /api/game/levels/56/run rejects hardcoded-length sort crashing on varied assessment fixtures', async () => {
+      mock.method(CampaignProgress, 'exists', async () => true);
+      mock.method(User, 'findById', async () => testUser);
+      mock.method(CampaignAttempt, 'create', async () => ({}));
+
+      // Hardcodes length 7 -> passes displayed Level 56 array [12, -5, 7, -5, 0, 9, 3],
+      // crashes with out-of-bounds on empty/short sorting fixtures
+      const hardcodedLenSort = [
+        { type: 'var_set', variable: 'passNum', value: 0 },
+        {
+          type: 'while',
+          condition: { type: 'compare', left: 'passNum', op: '<', right: 6 },
+          body: [
+            { type: 'var_set', variable: 'j', value: 0 },
+            {
+              type: 'while',
+              condition: { type: 'compare', left: 'j', op: '<', right: 6 },
+              body: [
+                {
+                  type: 'if',
+                  condition: {
+                    type: 'compare',
+                    left: { type: 'array_get', name: 'keys', index: 'j' },
+                    op: '>',
+                    right: { type: 'array_get', name: 'keys', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                  },
+                  body: [{ type: 'array_swap', name: 'keys', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } }]
+                },
+                { type: 'var_change', variable: 'j', amount: 1 }
+              ]
+            },
+            { type: 'var_change', variable: 'passNum', amount: 1 }
+          ]
+        },
+        { type: 'move' }, { type: 'activate' }, { type: 'move' }, { type: 'move' }, { type: 'move' },
+        { type: 'jump' }, { type: 'move' }, { type: 'collect' }, { type: 'move' }, { type: 'move' },
+        { type: 'pulse' }, { type: 'pulse' }, { type: 'pulse' }, { type: 'move' }, { type: 'move' }, { type: 'move' }
+      ];
+
+      const res = await fetch(`${baseUrl}/api/game/levels/56/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+        body: JSON.stringify({ program: hardcodedLenSort })
+      });
+
+      const body = await res.json();
+      assert.equal(res.status, 200);
+      assert.equal(body.data.passed, false);
+      assert.equal(body.data.stars, 0);
+      assert.equal(body.data.unlockedNext, false);
+      assert.equal(body.data.earned.xp, 0);
+      assert.equal(body.data.earned.coins, 0);
+      assert.match(body.data.message, /Assessment failed|Sorting evaluation failed/i);
     });
 
     test('POST /api/game/levels/47/run rejects program that passes primary map but crashes during assessment', async () => {

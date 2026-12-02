@@ -906,6 +906,230 @@ describe('Real MongoDB Replica Set Integration Verification', () => {
           ]
         },
         move, activate, move, move, move, jump, move, collect, move, move, pulse, pulse, pulse, move, move, move
+      ],
+      51: [
+        {
+          type: 'if',
+          condition: {
+            type: 'compare',
+            left: { type: 'array_get', name: 'cells', index: 0 },
+            op: '>',
+            right: { type: 'array_get', name: 'cells', index: 1 }
+          },
+          body: [{ type: 'array_swap', name: 'cells', indexA: 0, indexB: 1 }]
+        },
+        move, move, move, move
+      ],
+      52: [
+        { type: 'var_set', variable: 'j', value: 0 },
+        {
+          type: 'while',
+          condition: { type: 'compare', left: 'j', op: '<', right: 3 },
+          body: [
+            {
+              type: 'if',
+              condition: {
+                type: 'compare',
+                left: { type: 'array_get', name: 'values', index: 'j' },
+                op: '>',
+                right: { type: 'array_get', name: 'values', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+              },
+              body: [{ type: 'array_swap', name: 'values', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } }]
+            },
+            { type: 'var_change', variable: 'j', amount: 1 }
+          ]
+        },
+        move, move, move, move, move
+      ],
+      53: [
+        { type: 'var_set', variable: 'passNum', value: 0 },
+        {
+          type: 'while',
+          condition: {
+            type: 'compare',
+            left: 'passNum',
+            op: '<',
+            right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'data' }, right: 1 }
+          },
+          body: [
+            { type: 'var_set', variable: 'j', value: 0 },
+            {
+              type: 'var_set',
+              variable: 'limit',
+              value: {
+                type: 'binary_op',
+                op: '-',
+                left: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'data' }, right: 1 },
+                right: 'passNum'
+              }
+            },
+            {
+              type: 'while',
+              condition: { type: 'compare', left: 'j', op: '<', right: 'limit' },
+              body: [
+                {
+                  type: 'if',
+                  condition: {
+                    type: 'compare',
+                    left: { type: 'array_get', name: 'data', index: 'j' },
+                    op: '>',
+                    right: { type: 'array_get', name: 'data', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                  },
+                  body: [{ type: 'array_swap', name: 'data', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } }]
+                },
+                { type: 'var_change', variable: 'j', amount: 1 }
+              ]
+            },
+            { type: 'var_change', variable: 'passNum', amount: 1 }
+          ]
+        },
+        move, activate, move, move, move, move, move
+      ],
+      54: [
+        { type: 'var_set', variable: 'passNum', value: 0 },
+        {
+          type: 'while',
+          condition: {
+            type: 'compare',
+            left: 'passNum',
+            op: '<',
+            right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'packets' }, right: 1 }
+          },
+          body: [
+            { type: 'var_set', variable: 'swapped', value: 0 },
+            { type: 'var_set', variable: 'j', value: 0 },
+            {
+              type: 'var_set',
+              variable: 'limit',
+              value: {
+                type: 'binary_op',
+                op: '-',
+                left: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'packets' }, right: 1 },
+                right: 'passNum'
+              }
+            },
+            {
+              type: 'while',
+              condition: { type: 'compare', left: 'j', op: '<', right: 'limit' },
+              body: [
+                {
+                  type: 'if',
+                  condition: {
+                    type: 'compare',
+                    left: { type: 'array_get', name: 'packets', index: 'j' },
+                    op: '>',
+                    right: { type: 'array_get', name: 'packets', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                  },
+                  body: [
+                    { type: 'array_swap', name: 'packets', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } },
+                    { type: 'var_set', variable: 'swapped', value: 1 }
+                  ]
+                },
+                { type: 'var_change', variable: 'j', amount: 1 }
+              ]
+            },
+            {
+              type: 'if',
+              condition: { type: 'compare', left: 'swapped', op: '==', right: 0 },
+              body: [{ type: 'break' }]
+            },
+            { type: 'var_change', variable: 'passNum', amount: 1 }
+          ]
+        },
+        move, move, collect, move, move, move, move
+      ],
+      55: [
+        { type: 'var_set', variable: 'i', value: 0 },
+        {
+          type: 'while',
+          condition: {
+            type: 'compare',
+            left: 'i',
+            op: '<',
+            right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'cores' }, right: 1 }
+          },
+          body: [
+            { type: 'var_set', variable: 'minIdx', value: 'i' },
+            { type: 'var_set', variable: 'j', value: { type: 'binary_op', op: '+', left: 'i', right: 1 } },
+            {
+              type: 'while',
+              condition: { type: 'compare', left: 'j', op: '<', right: { type: 'array_length', name: 'cores' } },
+              body: [
+                {
+                  type: 'if',
+                  condition: {
+                    type: 'compare',
+                    left: { type: 'array_get', name: 'cores', index: 'j' },
+                    op: '<',
+                    right: { type: 'array_get', name: 'cores', index: 'minIdx' }
+                  },
+                  body: [{ type: 'var_set', variable: 'minIdx', value: 'j' }]
+                },
+                { type: 'var_change', variable: 'j', amount: 1 }
+              ]
+            },
+            {
+              type: 'if',
+              condition: { type: 'compare', left: 'minIdx', op: '!=', right: 'i' },
+              body: [{ type: 'array_swap', name: 'cores', indexA: 'i', indexB: 'minIdx' }]
+            },
+            { type: 'var_change', variable: 'i', amount: 1 }
+          ]
+        },
+        move, activate, move, move, move, move, collect, move, move, move
+      ],
+      56: [
+        { type: 'var_set', variable: 'passNum', value: 0 },
+        {
+          type: 'while',
+          condition: {
+            type: 'compare',
+            left: 'passNum',
+            op: '<',
+            right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'keys' }, right: 1 }
+          },
+          body: [
+            { type: 'var_set', variable: 'swapped', value: 0 },
+            { type: 'var_set', variable: 'j', value: 0 },
+            {
+              type: 'var_set',
+              variable: 'limit',
+              value: {
+                type: 'binary_op',
+                op: '-',
+                left: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'keys' }, right: 1 },
+                right: 'passNum'
+              }
+            },
+            {
+              type: 'while',
+              condition: { type: 'compare', left: 'j', op: '<', right: 'limit' },
+              body: [
+                {
+                  type: 'if',
+                  condition: {
+                    type: 'compare',
+                    left: { type: 'array_get', name: 'keys', index: 'j' },
+                    op: '>',
+                    right: { type: 'array_get', name: 'keys', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                  },
+                  body: [
+                    { type: 'array_swap', name: 'keys', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } },
+                    { type: 'var_set', variable: 'swapped', value: 1 }
+                  ]
+                },
+                { type: 'var_change', variable: 'j', amount: 1 }
+              ]
+            },
+            {
+              type: 'if',
+              condition: { type: 'compare', left: 'swapped', op: '==', right: 0 },
+              body: [{ type: 'break' }]
+            },
+            { type: 'var_change', variable: 'passNum', amount: 1 }
+          ]
+        },
+        move, activate, move, move, move, jump, move, collect, move, move, pulse, pulse, pulse, move, move, move
       ]
     };
 
@@ -1007,7 +1231,7 @@ describe('Real MongoDB Replica Set Integration Verification', () => {
       }
 
       const campaignView = await getCampaignLevels(historicalPlayer.id);
-      assert.equal(campaignView.length, 50, 'All 50 sectors should be visible');
+      assert.equal(campaignView.length, levels.length, `All ${levels.length} sectors should be visible`);
 
       // Sectors 1-3 should remain completed with 3 stars
       for (let i = 0; i < 3; i++) {
@@ -1020,8 +1244,8 @@ describe('Real MongoDB Replica Set Integration Verification', () => {
       assert.equal(campaignView[3].unlocked, true);
       assert.equal(campaignView[3].completed, false);
 
-      // Sectors 5-50 must remain locked
-      for (let i = 4; i < 50; i++) {
+      // Sectors 5..end must remain locked
+      for (let i = 4; i < levels.length; i++) {
         assert.equal(campaignView[i].unlocked, false, `Sector ${campaignView[i].id} should be locked`);
       }
 
@@ -1031,7 +1255,7 @@ describe('Real MongoDB Replica Set Integration Verification', () => {
       assert.equal(refreshed.coins, 75);
     });
 
-    test('fresh pilot progresses sequentially through all 50 levels in real MongoDB replica set', async () => {
+    test(`fresh pilot progresses sequentially through all ${levels.length} levels in real MongoDB replica set`, async () => {
       const pilot = await User.create({
         username: `GrandMasterPilot_${Date.now()}`,
         email: `grandmaster_${Date.now()}@codeverse.io`,
@@ -1049,8 +1273,10 @@ describe('Real MongoDB Replica Set Integration Verification', () => {
       assert.equal(initialLevels[0].unlocked, true);
       assert.equal(initialLevels[1].unlocked, false);
 
-      // Execute each level sequentially 1 to 50
-      for (let i = 0; i < 50; i++) {
+      const finalLevelId = levels[levels.length - 1].id;
+
+      // Execute each level sequentially
+      for (let i = 0; i < levels.length; i++) {
         const lvl = levels[i];
         const program = solveLevel(lvl);
 
@@ -1060,28 +1286,28 @@ describe('Real MongoDB Replica Set Integration Verification', () => {
           program
         });
 
-        assert.equal(outcome.passed, true, `Level ${lvl.id} failed`);
+        assert.equal(outcome.passed, true, `Level ${lvl.id} failed: ${outcome.message}`);
         assert.equal(outcome.earned.xp, 100, `Level ${lvl.id} did not award 100 XP`);
         assert.equal(outcome.earned.coins, 25, `Level ${lvl.id} did not award 25 coins`);
         assert.ok(outcome.stars >= 1, `Level ${lvl.id} had 0 stars`);
 
-        if (lvl.id < 50) {
+        if (lvl.id < finalLevelId) {
           assert.equal(outcome.unlockedNext, true, `Level ${lvl.id} should unlock next level`);
         } else {
           // Final level must NOT report that a nonexistent next level was unlocked
-          assert.equal(outcome.unlockedNext, false, 'Final level 50 must report unlockedNext: false');
+          assert.equal(outcome.unlockedNext, false, `Final level ${finalLevelId} must report unlockedNext: false`);
         }
       }
 
       // Verify cumulative progression in real MongoDB
       const finalUser = await User.findById(pilot.id);
-      assert.equal(finalUser.totalXp, 5000, '50 levels * 100 XP = 5000 XP');
-      assert.equal(finalUser.coins, 1250, '50 levels * 25 coins = 1250 coins');
+      assert.equal(finalUser.totalXp, levels.length * 100, `${levels.length} levels * 100 XP`);
+      assert.equal(finalUser.coins, levels.length * 25, `${levels.length} levels * 25 coins`);
 
       const allProgress = await CampaignProgress.find({ user: pilot.id });
-      assert.equal(allProgress.length, 50, '50 CampaignProgress documents should exist');
+      assert.equal(allProgress.length, levels.length, `${levels.length} CampaignProgress documents should exist`);
 
-      // Verify replay protection on level 1 and level 50
+      // Verify replay protection on level 1 and final level
       const replayLvl1 = await runCampaignLevel({
         userId: pilot.id,
         levelId: 1,
@@ -1090,17 +1316,17 @@ describe('Real MongoDB Replica Set Integration Verification', () => {
       assert.equal(replayLvl1.earned.xp, 0);
       assert.equal(replayLvl1.earned.coins, 0);
 
-      const replayLvl50 = await runCampaignLevel({
+      const replayFinalLvl = await runCampaignLevel({
         userId: pilot.id,
-        levelId: 50,
-        program: solveLevel(levels[49])
+        levelId: finalLevelId,
+        program: solveLevel(levels[levels.length - 1])
       });
-      assert.equal(replayLvl50.earned.xp, 0);
-      assert.equal(replayLvl50.earned.coins, 0);
+      assert.equal(replayFinalLvl.earned.xp, 0);
+      assert.equal(replayFinalLvl.earned.coins, 0);
 
       const postReplayUser = await User.findById(pilot.id);
-      assert.equal(postReplayUser.totalXp, 5000);
-      assert.equal(postReplayUser.coins, 1250);
+      assert.equal(postReplayUser.totalXp, levels.length * 100);
+      assert.equal(postReplayUser.coins, levels.length * 25);
     });
   });
 });

@@ -49,6 +49,7 @@ export function generateJava(ast, options = {}) {
   let hasWhile = false;
   let hasVariables = false;
   let hasArrays = false;
+  let hasSwap = false;
   let hasFunctions = false;
   let loopGuardCounter = 0;
 
@@ -287,6 +288,28 @@ export function generateJava(ast, options = {}) {
             value: valStr
           });
         }
+      } else if (node.type === 'array_swap') {
+        hasArrays = true;
+        hasSwap = true;
+        const arrName = node.name || node.array;
+        const idxAStr = formatOperand(node.indexA !== undefined ? node.indexA : 0, 'java', options);
+        const idxBStr = formatOperand(node.indexB !== undefined ? node.indexB : 0, 'java', options);
+        const meta = {
+          blockId: node.blockId,
+          type: 'array_swap',
+          array: arrName,
+          indexA: idxAStr,
+          indexB: idxBStr
+        };
+        if (isRunnable) {
+          targetBuilder.addLine(depth, `_cv_arr_swap("${arrName}", ${arrName}, ${idxAStr}, ${idxBStr});`, node.nodeId, meta);
+        } else {
+          targetBuilder.addLine(depth, '{', node.nodeId, meta);
+          targetBuilder.addLine(depth + 1, `int temp = ${arrName}[${idxAStr}];`, node.nodeId, meta);
+          targetBuilder.addLine(depth + 1, `${arrName}[${idxAStr}] = ${arrName}[${idxBStr}];`, node.nodeId, meta);
+          targetBuilder.addLine(depth + 1, `${arrName}[${idxBStr}] = temp;`, node.nodeId, meta);
+          targetBuilder.addLine(depth, '}', node.nodeId, meta);
+        }
       } else if (node.type === 'if') {
         hasSensor = true;
         const condStr = formatCondition(node.condition, node.sensor, 'java', options);
@@ -373,6 +396,14 @@ export function generateJava(ast, options = {}) {
       id: 'arrays',
       title: 'Java Arrays and Indexing',
       text: 'Java arrays are fixed-length sequences of integers indexed from 0 to length - 1. Access elements using array[index] and modify them using array[index] = value.'
+    });
+  }
+
+  if (hasSwap) {
+    explanations.push({
+      id: 'swaps',
+      title: 'Temporary-Variable Swaps in Java',
+      text: 'Swapping two array cells stores one value in a temporary int (int temp = arr[a]; arr[a] = arr[b]; arr[b] = temp;) after verifying both indexes are valid.'
     });
   }
 

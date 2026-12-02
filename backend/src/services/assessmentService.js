@@ -4,7 +4,45 @@ import { levels, simulate } from '../../../shared/game.js';
  * Authoritative private assessment suites for search algorithm verification.
  * Stored strictly on the backend and completely absent from public frontend bundles and API payloads.
  */
+const SORTING_FIXTURES = [
+  { array: [], desc: 'Empty array ([])' },
+  { array: [42], desc: 'Single-element array ([42])' },
+  { array: [9, -4], desc: 'Two-element unsorted with negative value' },
+  { array: [1, 2, 3, 4, 5, 6], desc: 'Already sorted 6-element array' },
+  { array: [8, 5, 2, 0, -3, -7], desc: 'Reverse-sorted 6-element array with negatives' },
+  { array: [6, -2, 4, -2, 1], desc: 'Odd-length array with duplicates and negatives' },
+  { array: [0, -5, -5, 3, 0, -5, 8], desc: 'Repeated duplicates and negative values' },
+  { array: [7, 7, 7, 7], desc: 'Even-length all-identical duplicates' },
+  { array: [1, 2, 3, 4, 6, 5], desc: 'Nearly sorted array with single inversion' },
+  { array: [15, -10, 0, 22, -10, 8, 3, -1, 12], desc: '9-element mixed array (odd length)' },
+  { array: [20, 10, 30, 5, 15, 25, 0, -5], desc: '8-element mixed array (even length)' }
+];
+
 export const LEVEL_ASSESSMENTS = {
+  53: {
+    type: 'sort',
+    sortKind: 'bubble',
+    arrayName: 'data',
+    fixtures: SORTING_FIXTURES
+  },
+  54: {
+    type: 'sort',
+    sortKind: 'bubble_early',
+    arrayName: 'packets',
+    fixtures: SORTING_FIXTURES
+  },
+  55: {
+    type: 'sort',
+    sortKind: 'selection',
+    arrayName: 'cores',
+    fixtures: SORTING_FIXTURES
+  },
+  56: {
+    type: 'sort',
+    sortKind: 'mastery',
+    arrayName: 'keys',
+    fixtures: SORTING_FIXTURES
+  },
   47: {
     type: 'linear',
     arrayName: 'codes',
@@ -86,13 +124,25 @@ export function runLevelAssessment(levelId, program) {
   }
 
   for (const fixture of assessment.fixtures) {
-    const initialVariablesOverride = {
-      [assessment.targetVar]: fixture.target,
-      [assessment.foundVar]: -1
-    };
+    const initialVariablesOverride = {};
+    if (assessment.type === 'linear' || assessment.type === 'binary') {
+      initialVariablesOverride[assessment.targetVar] = fixture.target;
+      initialVariablesOverride[assessment.foundVar] = -1;
+    }
     if (assessment.type === 'binary') {
       initialVariablesOverride.low = 0;
       initialVariablesOverride.high = fixture.array.length - 1;
+    }
+    if (assessment.type === 'sort') {
+      if (assessment.sortKind === 'bubble' || assessment.sortKind === 'bubble_early') {
+        initialVariablesOverride.pass = 0;
+        if (assessment.sortKind === 'bubble_early') {
+          initialVariablesOverride.swapped = 1;
+        }
+      } else if (assessment.sortKind === 'selection') {
+        initialVariablesOverride.i = 0;
+        initialVariablesOverride.minIdx = 0;
+      }
     }
 
     let simOutcome;
@@ -121,6 +171,61 @@ export function runLevelAssessment(levelId, program) {
     }
 
     // 2. The required result
+    if (assessment.type === 'sort') {
+      const studentArr = simOutcome.state.arrays?.[assessment.arrayName];
+      const expectedSorted = [...fixture.array].sort((a, b) => a - b);
+
+      if (!Array.isArray(studentArr)) {
+        return {
+          passed: false,
+          message: `Sorting evaluation failed on test case ("${fixture.desc}"): Output array "${assessment.arrayName}" is missing.`
+        };
+      }
+
+      if (
+        studentArr.length !== expectedSorted.length ||
+        studentArr.some((val, idx) => val !== expectedSorted[idx])
+      ) {
+        return {
+          passed: false,
+          message: `Sorting evaluation failed on test case ("${fixture.desc}"): Expected [${expectedSorted.join(', ')}], but received [${studentArr.join(', ')}].`
+        };
+      }
+
+      if (fixture.array.length > 1) {
+        if ((assessment.sortKind === 'bubble' || assessment.sortKind === 'selection') && simOutcome.maxExecutedLoopDepth < 2) {
+          return {
+            passed: false,
+            message: `Sorting evaluation failed on test case ("${fixture.desc}"): Nested iteration is required to sort multi-element arrays.`
+          };
+        }
+
+        // Level 54: Early-exit bubble sort must terminate after 1 pass on already-sorted arrays
+        if (assessment.sortKind === 'bubble_early') {
+          const isAlreadySorted = fixture.array.every((v, idx) => idx === 0 || fixture.array[idx - 1] <= v);
+          if (isAlreadySorted && fixture.array.length >= 5) {
+            const maxEarlyComparisons = 3 * fixture.array.length;
+            if (simOutcome.executedBreaks === 0 || simOutcome.executedComparisons > maxEarlyComparisons) {
+              return {
+                passed: false,
+                message: `Sorting evaluation failed on test case ("${fixture.desc}"): Early-exit bubble sort should break after one swap-free pass (comparisons: ${simOutcome.executedComparisons}/${maxEarlyComparisons}).`
+              };
+            }
+          }
+        }
+
+        // Level 55: Selection sort must perform at most N - 1 swaps even on reverse-sorted arrays
+        if (assessment.sortKind === 'selection' && simOutcome.executedSwaps > fixture.array.length - 1) {
+          return {
+            passed: false,
+            message: `Sorting evaluation failed on test case ("${fixture.desc}"): Selection sort should perform at most ${fixture.array.length - 1} swaps (performed ${simOutcome.executedSwaps}).`
+          };
+        }
+      }
+
+      continue;
+    }
+
     const studentFound = simOutcome.state.variables[assessment.foundVar] ?? -1;
 
     if (assessment.type === 'linear') {

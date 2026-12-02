@@ -39,6 +39,7 @@ export function generatePlainEnglish(ast, options = {}) {
   let hasSensor = false;
   let hasVariable = false;
   let hasArrays = false;
+  let hasSwap = false;
   let hasWhile = false;
 
   function formatSequence(nodes, depth = 0, stepPrefix = '') {
@@ -95,6 +96,20 @@ export function generatePlainEnglish(ast, options = {}) {
           array: arrName,
           index: idxStr,
           value: valStr
+        });
+      } else if (node.type === 'array_swap') {
+        hasArrays = true;
+        hasSwap = true;
+        const arrName = node.name || node.array || 'cells';
+        const idxAStr = formatOperand(node.indexA !== undefined ? node.indexA : 0, 'plainEnglish');
+        const idxBStr = formatOperand(node.indexB !== undefined ? node.indexB : 0, 'plainEnglish');
+        const text = `${fullPrefix}Swap items at index ${idxAStr} and index ${idxBStr} in "${arrName}" (using a temporary holder so neither value is lost)`;
+        builder.addLine(depth, text, node.nodeId, {
+          blockId: node.blockId,
+          type: 'array_swap',
+          array: arrName,
+          indexA: idxAStr,
+          indexB: idxBStr
         });
       } else if (node.type === 'repeat') {
         hasLoop = true;
@@ -228,6 +243,14 @@ export function generatePlainEnglish(ast, options = {}) {
       id: 'arrays',
       title: 'Lists & Memory Cells',
       text: 'Lists store a sequence of numbered items starting at index 0. You can read or update items using their index numbers.'
+    });
+  }
+
+  if (hasSwap) {
+    explanations.push({
+      id: 'swaps',
+      title: 'Swapping Cells Safely',
+      text: 'Swapping two cells saves one value into a temporary holder first so neither value is overwritten. Both indexes are checked before changing the list.'
     });
   }
 

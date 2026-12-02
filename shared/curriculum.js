@@ -272,6 +272,14 @@ export const BLOCK_DEFINITIONS = {
     description: 'Immediately exits the innermost repeat or while loop.',
     syntax: 'break;',
     tip: 'Use inside a loop once you find the target item to avoid unnecessary comparisons.'
+  },
+  cv_array_swap: {
+    type: 'cv_array_swap',
+    name: 'Swap Array Elements',
+    category: 'Arrays',
+    description: 'Swaps the values at two zero-based indexes in an array (validates both indexes first). Equivalent to using a temporary variable: temp = arr[a]; arr[a] = arr[b]; arr[b] = temp.',
+    syntax: 'swap arr[a] and arr[b]',
+    tip: 'Use after comparing two cells that are out of order, such as arr[j] > arr[j + 1].'
   }
 };
 
@@ -2247,12 +2255,407 @@ function generateStageE4Curriculum() {
   };
 }
 
-// Populate full 50-level curriculum
+/**
+ * Stage E5: Beginner-friendly sorting through visible comparisons and swaps (Levels 51–56).
+ */
+function generateStageE5Curriculum() {
+  return {
+    51: {
+      id: 51,
+      title: 'Swap Protocol',
+      zone: 'Sorting Matrix',
+      objective: 'Compare cells[0] and cells[1] in [9, 3] and swap them so the smaller value comes first.',
+      learningObjective: 'Understand why sorting compares two array elements and how swapping exchanges them atomically using a temporary variable concept.',
+      newConcept: 'Compare & Swap',
+      prerequisites: ['Level 50: Search Master Climax'],
+      practisedSkills: ['Array element comparison', 'Atomic two-cell swap', 'Ascending order check'],
+      introducedBlocks: [BLOCK_DEFINITIONS.cv_array_swap],
+      allowedBlocks: ['cv_move', 'cv_left', 'cv_right', 'cv_array_get', 'cv_array_swap', 'cv_compare', 'cv_if', 'cv_val_num', 'cv_repeat'],
+      conceptExplanation: 'Sorting begins with a single question: are two values in the wrong order? When cells[0] > cells[1], we swap them. Behind the scenes, swapping uses a temporary variable (temp = a; a = b; b = temp) so neither value is lost during exchange.',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.floor, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'Compare and Swap Two Cells',
+        explanation: 'Check if cells[0] > cells[1]. Because 9 > 3, these two values are in the wrong order, so we swap them to get [3, 9].',
+        demoLevel: { id: 'demo-51', title: 'Swap Demo', map: ['#######', '#S...G#', '#######'], direction: 0, bossHealth: 0, requireArray: true, requireSwap: true, requireSortedOutput: true, sortingMode: 'swap', initialArrays: { cells: [9, 3] } },
+        demoMap: ['#######', '#S...G#', '#######'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          {
+            type: 'if',
+            condition: { type: 'compare', left: { type: 'array_get', name: 'cells', index: 0 }, op: '>', right: { type: 'array_get', name: 'cells', index: 1 } },
+            body: [
+              { type: 'array_swap', name: 'cells', indexA: 0, indexB: 1 }
+            ]
+          },
+          { type: 'repeat', count: 4, body: [{ type: 'move' }] }
+        ],
+        expectedOutcome: { passed: true, finalPosition: { x: 5, y: 1 } }
+      },
+      commonMistake: {
+        mistake: 'Trying to overwrite one cell directly with cells[0] = cells[1] without saving the old value first, which loses a number.',
+        correction: 'Use "swap cells[0] and cells[1]", which preserves both values (like temp = a; a = b; b = temp).'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Compare cells[0] (9) and cells[1] (3). Are they out of ascending order?' },
+        { level: 2, label: 'Helpful Concept', text: 'Use an if block: if cells[0] > cells[1], then swap cells[0] and cells[1].' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'Snap "if cells[0] > cells[1]" with "swap cells[0] and cells[1]" inside, then move forward 4 times to G.' }
+      ],
+      postSuccessExplanation: 'Swap complete! Exchanging out-of-order pairs while preserving both values is the core building block of sorting.'
+    },
+    52: {
+      id: 52,
+      title: 'Bubble Pass',
+      zone: 'Sorting Matrix',
+      objective: 'Run ONE bubble-sort pass over [8, 3, 5, 1] so the largest value (8) moves all the way to the rightmost cell.',
+      learningObjective: 'Distinguish a single bubble-sort pass (moving the largest element to the end) from a completely sorted array.',
+      newConcept: 'Single Bubble Pass',
+      prerequisites: ['Level 51: Swap Protocol'],
+      practisedSkills: ['Adjacent pair scanning', 'Index arithmetic (j + 1)', 'Single-pass invariant'],
+      introducedBlocks: [],
+      allowedBlocks: ['cv_move', 'cv_left', 'cv_right', 'cv_while', 'cv_var_set', 'cv_var_change', 'cv_var_get', 'cv_array_get', 'cv_array_length', 'cv_array_swap', 'cv_compare', 'cv_if', 'cv_math_op', 'cv_val_num', 'cv_repeat'],
+      conceptExplanation: 'In one bubble pass, index j walks from 0 up to length - 2, comparing adjacent pairs values[j] and values[j + 1]. Whenever the left number is larger, we swap them! After one pass, [8, 3, 5, 1] becomes [3, 5, 1, 8] — the largest item (8) is locked at the end, while earlier cells still need more passes.',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.floor, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'One Left-to-Right Bubble Pass',
+        explanation: 'Loop j from 0 while j < 3. Swap adjacent items when values[j] > values[j + 1]. After Pass 1, only the rightmost cell (8) is permanently sorted.',
+        demoLevel: { id: 'demo-52', title: 'Bubble Pass Demo', map: ['#######', '#S...G#', '#######'], direction: 0, bossHealth: 0, requireArray: true, requireWhile: true, requireSwap: true, requireBubblePass: true, sortingMode: 'bubble_pass', initialArrays: { values: [8, 3, 5, 1] }, initialVariables: { passNum: 0 } },
+        demoMap: ['#######', '#S...G#', '#######'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          { type: 'var_set', variable: 'j', value: 0 },
+          {
+            type: 'while',
+            condition: { type: 'compare', left: 'j', op: '<', right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'values' }, right: 1 } },
+            body: [
+              {
+                type: 'if',
+                condition: {
+                  type: 'compare',
+                  left: { type: 'array_get', name: 'values', index: 'j' },
+                  op: '>',
+                  right: { type: 'array_get', name: 'values', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                },
+                body: [
+                  { type: 'array_swap', name: 'values', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                ]
+              },
+              { type: 'var_change', variable: 'j', amount: 1 }
+            ]
+          },
+          { type: 'repeat', count: 4, body: [{ type: 'move' }] }
+        ],
+        expectedOutcome: { passed: true, finalPosition: { x: 5, y: 1 } }
+      },
+      commonMistake: {
+        mistake: 'Looping up to length (instead of length - 1), which tries to read values[j + 1] past the end of the array!',
+        correction: 'Stop the pass loop when j < length - 1 so j + 1 stays inside valid indexes 0 to length - 1.'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Compare each cell j with its right neighbor j + 1 and swap if values[j] > values[j + 1].' },
+        { level: 2, label: 'Helpful Concept', text: 'Set j = 0. Loop while j < length - 1 so j + 1 never goes out of bounds.' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'Inside while j < 3: if values[j] > values[j + 1], swap values[j] and values[j + 1], then change j by 1. Finally move to G.' }
+      ],
+      postSuccessExplanation: 'Pass complete! Notice how 8 bubbled to the far right ([3, 5, 1, 8]) — one pass guarantees the largest item is placed, not the whole array yet.'
+    },
+    53: {
+      id: 53,
+      title: 'Full Bubble Sort',
+      zone: 'Sorting Matrix',
+      objective: 'Sort [6, -2, 4, -2, 1] completely into ascending order using nested loops.',
+      learningObjective: 'Combine an outer pass loop with an inner comparison loop to progressively grow the confirmed sorted region from right to left.',
+      newConcept: 'Nested Bubble Sort',
+      prerequisites: ['Level 52: Bubble Pass'],
+      practisedSkills: ['Nested while iteration', 'Shrinking unsorted boundary', 'Negative values & duplicates'],
+      introducedBlocks: [],
+      allowedBlocks: ['cv_move', 'cv_left', 'cv_right', 'cv_activate', 'cv_while', 'cv_var_set', 'cv_var_change', 'cv_var_get', 'cv_array_get', 'cv_array_length', 'cv_array_swap', 'cv_compare', 'cv_if', 'cv_math_op', 'cv_val_num', 'cv_repeat'],
+      conceptExplanation: 'Repeating bubble passes locks one more largest item at the right edge on every pass. After pass 0, 1 item is confirmed sorted; after pass 1, 2 items are sorted, and so on! Notice how duplicates (-2, -2) stay together and negative values (-2 < 1) order naturally.',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.terminal, VISUAL_LEGEND.bridge, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'Complete Bubble Sort with Nested Loops',
+        explanation: 'Outer loop counts passes from 0 to length - 2; inner loop scans unsorted cells up to length - 1 - pass.',
+        demoLevel: { id: 'demo-53', title: 'Full Bubble Sort Demo', map: ['#######', '#S...G#', '#######'], direction: 0, bossHealth: 0, requireArray: true, requireWhile: true, requireSwap: true, requireNestedIteration: true, requireSortedOutput: true, sortingMode: 'bubble', initialArrays: { data: [6, -2, 4] }, initialVariables: { passNum: 0 } },
+        demoMap: ['#######', '#S...G#', '#######'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          { type: 'var_set', variable: 'passNum', value: 0 },
+          {
+            type: 'while',
+            condition: { type: 'compare', left: 'passNum', op: '<', right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'data' }, right: 1 } },
+            body: [
+              { type: 'var_set', variable: 'j', value: 0 },
+              {
+                type: 'while',
+                condition: {
+                  type: 'compare',
+                  left: 'j',
+                  op: '<',
+                  right: { type: 'binary_op', op: '-', left: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'data' }, right: 1 }, right: 'passNum' }
+                },
+                body: [
+                  {
+                    type: 'if',
+                    condition: {
+                      type: 'compare',
+                      left: { type: 'array_get', name: 'data', index: 'j' },
+                      op: '>',
+                      right: { type: 'array_get', name: 'data', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                    },
+                    body: [
+                      { type: 'array_swap', name: 'data', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                    ]
+                  },
+                  { type: 'var_change', variable: 'j', amount: 1 }
+                ]
+              },
+              { type: 'var_change', variable: 'passNum', amount: 1 }
+            ]
+          },
+          { type: 'repeat', count: 4, body: [{ type: 'move' }] }
+        ],
+        expectedOutcome: { passed: true, finalPosition: { x: 5, y: 1 } }
+      },
+      commonMistake: {
+        mistake: 'Forgetting to reset j = 0 inside the outer loop before each new pass.',
+        correction: 'Always set j = 0 right before the inner while loop so each pass restarts from index 0.'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Wrap your bubble pass inside an outer while loop controlled by pass < length - 1.' },
+        { level: 2, label: 'Helpful Concept', text: 'Reset j = 0 on every pass, and check j < (length - 1) - pass so already-sorted right cells are skipped.' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'After nested bubble sort completes, move forward, activate terminal, and cross the bridge to G.' }
+      ],
+      postSuccessExplanation: 'Nested Bubble Sort mastered! Both duplicates and negative numbers settled cleanly into ascending order [-2, -2, 1, 4, 6].'
+    },
+    54: {
+      id: 54,
+      title: 'Early-Exit Bubble Sort',
+      zone: 'Sorting Matrix',
+      objective: 'Track a swapped flag (0 or 1) and break out of the outer loop when a pass makes zero swaps.',
+      learningObjective: 'Optimize bubble sort for nearly sorted inputs using a flag variable (0 = no swaps, 1 = swapped) and early loop termination.',
+      newConcept: 'Early-Exit Flag Optimization',
+      prerequisites: ['Level 53: Full Bubble Sort'],
+      practisedSkills: ['Boolean flag pattern (0/1)', 'Early loop break', 'Best-case O(n) efficiency'],
+      introducedBlocks: [],
+      allowedBlocks: ['cv_move', 'cv_left', 'cv_right', 'cv_collect', 'cv_while', 'cv_break', 'cv_var_set', 'cv_var_change', 'cv_var_get', 'cv_array_get', 'cv_array_length', 'cv_array_swap', 'cv_compare', 'cv_if', 'cv_math_op', 'cv_val_num', 'cv_repeat'],
+      conceptExplanation: 'Why keep running passes if the array is already sorted? Set variable swapped = 0 before the inner loop. Whenever two cells are swapped, set swapped = 1. If swapped still equals 0 at the end of the pass, zero swaps occurred — meaning every neighbor pair is already in order, so break out of the outer loop!',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.energy, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'Bubble Sort with Early-Exit Flag',
+        explanation: 'Set swapped = 0 before each pass. On [1, 2, 4, 3], Pass 1 swaps 4 and 3 (swapped = 1); Pass 2 finds swapped == 0 and breaks early!',
+        demoLevel: { id: 'demo-54', title: 'Early Exit Demo', map: ['#######', '#S...G#', '#######'], direction: 0, bossHealth: 0, requireArray: true, requireWhile: true, requireSwap: true, requireEarlyExitFlag: true, requireSortedOutput: true, sortingMode: 'bubble_early', initialArrays: { packets: [1, 2, 4, 3] }, initialVariables: { passNum: 0, swapped: 1 } },
+        demoMap: ['#######', '#S...G#', '#######'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          { type: 'var_set', variable: 'passNum', value: 0 },
+          {
+            type: 'while',
+            condition: { type: 'compare', left: 'passNum', op: '<', right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'packets' }, right: 1 } },
+            body: [
+              { type: 'var_set', variable: 'swapped', value: 0 },
+              { type: 'var_set', variable: 'j', value: 0 },
+              {
+                type: 'while',
+                condition: {
+                  type: 'compare',
+                  left: 'j',
+                  op: '<',
+                  right: { type: 'binary_op', op: '-', left: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'packets' }, right: 1 }, right: 'passNum' }
+                },
+                body: [
+                  {
+                    type: 'if',
+                    condition: {
+                      type: 'compare',
+                      left: { type: 'array_get', name: 'packets', index: 'j' },
+                      op: '>',
+                      right: { type: 'array_get', name: 'packets', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                    },
+                    body: [
+                      { type: 'array_swap', name: 'packets', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } },
+                      { type: 'var_set', variable: 'swapped', value: 1 }
+                    ]
+                  },
+                  { type: 'var_change', variable: 'j', amount: 1 }
+                ]
+              },
+              {
+                type: 'if',
+                condition: { type: 'compare', left: 'swapped', op: '==', right: 0 },
+                body: [{ type: 'break' }]
+              },
+              { type: 'var_change', variable: 'passNum', amount: 1 }
+            ]
+          },
+          { type: 'repeat', count: 4, body: [{ type: 'move' }] }
+        ],
+        expectedOutcome: { passed: true, finalPosition: { x: 5, y: 1 } }
+      },
+      commonMistake: {
+        mistake: 'Forgetting to reset swapped = 0 at the start of every outer pass, so swapped stays 1 and never triggers break.',
+        correction: 'Set swapped = 0 at the top of the outer loop before scanning pairs.'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Use swapped = 0 at the start of each pass and swapped = 1 inside your swap if-block.' },
+        { level: 2, label: 'Helpful Concept', text: 'Right after the inner loop ends, add: if swapped == 0 then break out of loop.' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'Sort packets with early exit, then step forward, collect the shard, and extract at G.' }
+      ],
+      postSuccessExplanation: 'Early-exit optimization verified! Nearly sorted arrays finish in linear passes instead of wasted comparisons.'
+    },
+    55: {
+      id: 55,
+      title: 'Selection Sort',
+      zone: 'Sorting Matrix',
+      objective: 'Find the smallest remaining value index (minIdx) in each pass and swap it into position i.',
+      learningObjective: 'Implement selection sort: track the minimum candidate across unsorted elements and execute at most one swap per outer pass.',
+      newConcept: 'Selection Sort & Minimum Candidate',
+      prerequisites: ['Level 54: Early-Exit Bubble Sort'],
+      practisedSkills: ['Minimum index tracking', 'Single swap per pass', 'Sorted prefix invariant'],
+      introducedBlocks: [],
+      allowedBlocks: ['cv_move', 'cv_left', 'cv_right', 'cv_activate', 'cv_collect', 'cv_while', 'cv_var_set', 'cv_var_change', 'cv_var_get', 'cv_array_get', 'cv_array_length', 'cv_array_swap', 'cv_compare', 'cv_if', 'cv_math_op', 'cv_val_num', 'cv_repeat'],
+      conceptExplanation: 'Instead of swapping every wrong neighbor pair, Selection Sort searches the unsorted region [i .. length - 1] to find the index of the smallest element (minIdx). Once the scan finishes, a single swap moves that minimum value into slot i, locking prefix [0 .. i] as permanently sorted!',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.terminal, VISUAL_LEGEND.bridge, VISUAL_LEGEND.energy, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'Selection Sort with Minimum Candidate',
+        explanation: 'Set minIdx = i, scan j from i + 1 to length - 1 updating minIdx whenever cores[j] < cores[minIdx], then swap cores[i] and cores[minIdx].',
+        demoLevel: { id: 'demo-55', title: 'Selection Sort Demo', map: ['#######', '#S...G#', '#######'], direction: 0, bossHealth: 0, requireArray: true, requireWhile: true, requireSwap: true, requireNestedIteration: true, requireSelectionSort: true, requireSortedOutput: true, sortingMode: 'selection', initialArrays: { cores: [7, -3, 2] }, initialVariables: { i: 0, minIdx: 0 } },
+        demoMap: ['#######', '#S...G#', '#######'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          { type: 'var_set', variable: 'i', value: 0 },
+          {
+            type: 'while',
+            condition: { type: 'compare', left: 'i', op: '<', right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'cores' }, right: 1 } },
+            body: [
+              { type: 'var_set', variable: 'minIdx', value: { type: 'var_get', var: 'i' } },
+              { type: 'var_set', variable: 'j', value: { type: 'binary_op', op: '+', left: 'i', right: 1 } },
+              {
+                type: 'while',
+                condition: { type: 'compare', left: 'j', op: '<', right: { type: 'array_length', name: 'cores' } },
+                body: [
+                  {
+                    type: 'if',
+                    condition: {
+                      type: 'compare',
+                      left: { type: 'array_get', name: 'cores', index: 'j' },
+                      op: '<',
+                      right: { type: 'array_get', name: 'cores', index: 'minIdx' }
+                    },
+                    body: [
+                      { type: 'var_set', variable: 'minIdx', value: { type: 'var_get', var: 'j' } }
+                    ]
+                  },
+                  { type: 'var_change', variable: 'j', amount: 1 }
+                ]
+              },
+              { type: 'array_swap', name: 'cores', indexA: 'i', indexB: 'minIdx' },
+              { type: 'var_change', variable: 'i', amount: 1 }
+            ]
+          },
+          { type: 'repeat', count: 4, body: [{ type: 'move' }] }
+        ],
+        expectedOutcome: { passed: true, finalPosition: { x: 5, y: 1 } }
+      },
+      commonMistake: {
+        mistake: 'Swapping inside the inner loop on every smaller value, turning selection sort into slow extra writes.',
+        correction: 'Update minIdx = j inside the inner loop, and swap cores[i] and cores[minIdx] only once after the inner loop ends.'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Track minIdx = i, scan j from i + 1 to length - 1, and update minIdx when cores[j] < cores[minIdx].' },
+        { level: 2, label: 'Helpful Concept', text: 'Swap cores[i] and cores[minIdx] once per outer loop pass, keeping swaps <= length - 1.' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'Complete selection sort on cores, then move, activate terminal, cross bridge, collect shard, and extract.' }
+      ],
+      postSuccessExplanation: 'Selection Sort mastered! You reduced array swaps to at most one per pass while growing the sorted prefix left-to-right.'
+    },
+    56: {
+      id: 56,
+      title: 'Sorting Mastery Climax',
+      zone: 'Sorting Matrix',
+      objective: 'Sort "keys" [12, -5, 7, -5, 0, 9, 3] generally across all server test inputs, cross the hazard corridor, collect the shard, and defeat the guardian.',
+      learningObjective: 'Synthesize dynamic loop bounds, comparison-and-swap sorting, edge-case safety (empty, single-element, duplicates, negatives), and full robot navigation.',
+      newConcept: 'Comprehensive Sorting Mastery',
+      prerequisites: ['Level 55: Selection Sort', 'Guardian Combat'],
+      practisedSkills: ['General sorting implementation', 'Edge-case robustness', 'Multiset preservation', 'Autonomous mission completion'],
+      introducedBlocks: [],
+      allowedBlocks: ['cv_move', 'cv_left', 'cv_right', 'cv_jump', 'cv_collect', 'cv_activate', 'cv_pulse', 'cv_repeat', 'cv_while', 'cv_break', 'cv_if', 'cv_if_else', 'cv_val_num', 'cv_var_get', 'cv_var_set', 'cv_var_change', 'cv_compare', 'cv_array_create', 'cv_array_get', 'cv_array_set', 'cv_array_length', 'cv_array_swap', 'cv_math_op', 'cv_midpoint', 'cv_fn_def', 'cv_fn_def_param', 'cv_fn_call', 'cv_fn_call_param'],
+      conceptExplanation: 'The final Sorting Matrix challenge tests your sorting algorithm on empty arrays, single elements, already-sorted and reverse-sorted arrays, negatives, and duplicates. Never hardcode array length or values — rely on length of keys and genuine comparisons and swaps!',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.terminal, VISUAL_LEGEND.bridge, VISUAL_LEGEND.hazard, VISUAL_LEGEND.energy, VISUAL_LEGEND.guardian, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'General Comparison Sort & Guardian Takedown',
+        explanation: 'Selection or Bubble Sort orders arbitrary key arrays dynamically, followed by bridge deployment, hazard leap, collection, and guardian neutralization.',
+        demoLevel: { id: 'demo-56', title: 'Sorting Mastery Demo', map: ['###########', '#STB.C.X.G#', '###########'], direction: 0, bossHealth: 1, requireArray: true, requireWhile: true, requireSortedOutput: true, requireSortingMastery: true, sortingMode: 'mastery', initialArrays: { keys: [5, -1, 5, 2] } },
+        demoMap: ['###########', '#STB.C.X.G#', '###########'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          { type: 'var_set', variable: 'passNum', value: 0 },
+          {
+            type: 'while',
+            condition: { type: 'compare', left: 'passNum', op: '<', right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'keys' }, right: 1 } },
+            body: [
+              { type: 'var_set', variable: 'swapped', value: 0 },
+              { type: 'var_set', variable: 'j', value: 0 },
+              {
+                type: 'while',
+                condition: {
+                  type: 'compare',
+                  left: 'j',
+                  op: '<',
+                  right: { type: 'binary_op', op: '-', left: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'keys' }, right: 1 }, right: 'passNum' }
+                },
+                body: [
+                  {
+                    type: 'if',
+                    condition: {
+                      type: 'compare',
+                      left: { type: 'array_get', name: 'keys', index: 'j' },
+                      op: '>',
+                      right: { type: 'array_get', name: 'keys', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                    },
+                    body: [
+                      { type: 'array_swap', name: 'keys', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } },
+                      { type: 'var_set', variable: 'swapped', value: 1 }
+                    ]
+                  },
+                  { type: 'var_change', variable: 'j', amount: 1 }
+                ]
+              },
+              {
+                type: 'if',
+                condition: { type: 'compare', left: 'swapped', op: '==', right: 0 },
+                body: [{ type: 'break' }]
+              },
+              { type: 'var_change', variable: 'passNum', amount: 1 }
+            ]
+          },
+          { type: 'move' },
+          { type: 'activate' },
+          { type: 'repeat', count: 3, body: [{ type: 'move' }] },
+          { type: 'collect' },
+          { type: 'move' },
+          { type: 'pulse' },
+          { type: 'repeat', count: 3, body: [{ type: 'move' }] }
+        ],
+        expectedOutcome: { passed: true, bridgeDeployed: true, bossHP: 0, finalPosition: { x: 9, y: 1 } }
+      },
+      commonMistake: {
+        mistake: 'Hardcoding a sorted array literal or fixed length like 7, which fails on empty, single-element, or 9-element backend tests.',
+        correction: 'Drive loop limits dynamically with "length of keys" and use genuine comparisons and swaps.'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Use Bubble Sort or Selection Sort with "length of keys" so any bounded array length works.' },
+        { level: 2, label: 'Helpful Concept', text: 'Empty ([]) and 1-element arrays automatically skip "while pass < length - 1" safely without crashing.' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'Run your sort first, then move, activate, move x3, jump hazard, move, collect, move x2, pulse x3, move x3.' }
+      ],
+      postSuccessExplanation: '🏆 SORTING MATRIX CONQUERED! You have mastered swaps, bubble sort, early-exit optimization, selection sort, duplicates, negative values, and general algorithmic verification!'
+    }
+  };
+}
+
+// Populate full 56-level curriculum
 Object.assign(LEVEL_CURRICULUM, generateAdvancedCurriculum());
 Object.assign(LEVEL_CURRICULUM, generateStageECurriculum());
 Object.assign(LEVEL_CURRICULUM, generateStageE2Curriculum());
 Object.assign(LEVEL_CURRICULUM, generateStageE3Curriculum());
 Object.assign(LEVEL_CURRICULUM, generateStageE4Curriculum());
+Object.assign(LEVEL_CURRICULUM, generateStageE5Curriculum());
 
 /**
  * Returns curriculum metadata for a specific level id.
@@ -2369,10 +2772,51 @@ export function diagnoseFailure(level, finalState, _program) {
     };
   }
 
+  if (finalState?.message?.includes('requires swapping array elements')) {
+    return {
+      diagnosis: 'Observed Mistake: Elements were not swapped to correct out-of-order values.',
+      suggestion: 'Suggestion: Compare adjacent or candidate elements and use "swap arr[a] and arr[b]" when they are out of order.',
+      hintTier: 2
+    };
+  }
+
+  if (finalState?.message?.includes('requires nested iteration')) {
+    return {
+      diagnosis: 'Observed Mistake: Sorting multiple items requires nested iteration (an inner comparison loop inside an outer pass loop).',
+      suggestion: 'Suggestion: Place the comparison/swap while loop inside an outer pass while loop.',
+      hintTier: 2
+    };
+  }
+
+  if (finalState?.message?.includes('breaking out of the outer loop early')) {
+    return {
+      diagnosis: 'Observed Mistake: The outer loop did not break early when a pass completed with zero swaps.',
+      suggestion: 'Suggestion: Set swapped = 0 before each pass, set swapped = 1 on swaps, and break if swapped == 0.',
+      hintTier: 2
+    };
+  }
+
+  if (finalState?.message?.includes('values were altered or replaced')) {
+    return {
+      diagnosis: `Observed Mistake: ${finalState.message}`,
+      suggestion: 'Suggestion: Never overwrite or replace array elements with constants; only swap existing elements.',
+      hintTier: 2
+    };
+  }
+
+  if (finalState?.message?.includes('Bubble pass incomplete') || finalState?.message?.includes('not sorted in ascending order')) {
+    return {
+      diagnosis: `Observed Mistake: ${finalState.message}`,
+      suggestion: 'Suggestion: Check your loop bounds (0 to length - 2) and comparison condition (arr[j] > arr[j + 1]) so all passes complete cleanly.',
+      hintTier: 2
+    };
+  }
+
   if (
     finalState?.message?.includes('Challenge evaluation failed') ||
     finalState?.message?.includes('Linear search evaluation failed') ||
     finalState?.message?.includes('Binary search evaluation failed') ||
+    finalState?.message?.includes('Sorting evaluation failed') ||
     finalState?.message?.includes('Assessment failed')
   ) {
     return {

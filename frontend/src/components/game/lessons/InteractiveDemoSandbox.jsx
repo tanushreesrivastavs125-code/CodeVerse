@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { simulate } from '../../../../../shared/game.js';
+import { ArrayWatchPanel } from '../controls/ArrayWatchPanel.jsx';
 
 const DIRECTION_ARROWS = ['→', '↓', '←', '↑'];
 const DIRECTION_NAMES = ['East (0°)', 'South (90°)', 'West (180°)', 'North (270°)'];
@@ -50,12 +51,18 @@ export function InteractiveDemoSandbox({ workedExample }) {
     const map = demoMap;
     const direction = workedExample?.demoInitialState?.direction ?? workedExample?.demoLevel?.direction ?? 0;
     const bossHealth = workedExample?.bossHealth ?? workedExample?.demoLevel?.bossHealth ?? (map.some((r) => r.includes('X')) ? 3 : 0);
+    const baseDemo = workedExample?.demoLevel || {};
+    const initialArrays = workedExample?.initialArrays || baseDemo.initialArrays || undefined;
+    const initialVariables = workedExample?.initialVariables || baseDemo.initialVariables || undefined;
     return {
-      id: workedExample?.demoLevel?.id || 'demo-sandbox',
-      title: workedExample?.title || 'Concept Demonstration',
+      ...baseDemo,
+      id: baseDemo.id || 'demo-sandbox',
+      title: workedExample?.title || baseDemo.title || 'Concept Demonstration',
       map,
       direction,
-      bossHealth
+      bossHealth,
+      ...(initialArrays ? { initialArrays } : {}),
+      ...(initialVariables ? { initialVariables } : {})
     };
   }, [demoMap, workedExample]);
 
@@ -255,6 +262,16 @@ export function InteractiveDemoSandbox({ workedExample }) {
           ))}
         </div>
       </div>
+
+      {/* Array / Search / Sorting Watch Preview for Array/Sorting Demos */}
+      {(demoLevel.initialArrays || (currentFrame.arrays && Object.keys(currentFrame.arrays).length > 0)) && (
+        <ArrayWatchPanel
+          arrays={currentFrame.arrays || demoLevel.initialArrays || {}}
+          activeFrame={currentFrame}
+          level={demoLevel}
+          variables={currentFrame.variables || {}}
+        />
+      )}
 
       {/* Condition Evaluation Callout */}
       {currentFrame.condition && (

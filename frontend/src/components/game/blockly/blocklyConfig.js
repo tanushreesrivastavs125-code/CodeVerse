@@ -177,12 +177,9 @@ export function registerCodeVerseBlocks() {
           text: 'count'
         },
         {
-          type: 'field_number',
+          type: 'input_value',
           name: 'VALUE',
-          value: 0,
-          min: -10000,
-          max: 10000,
-          precision: 1
+          check: 'Number'
         }
       ],
       previousStatement: null,
@@ -439,6 +436,31 @@ export function registerCodeVerseBlocks() {
       tooltip: 'Update Array Element: Change the value stored at a zero-based index.\nWhen to use: To modify an energy cell or buffer element.\nSyntax: cells[index] = value;'
     },
     {
+      type: 'cv_array_swap',
+      message0: 'swap %1 [ %2 ] and [ %3 ]',
+      args0: [
+        {
+          type: 'field_input',
+          name: 'NAME',
+          text: 'cells'
+        },
+        {
+          type: 'input_value',
+          name: 'INDEX_A',
+          check: 'Number'
+        },
+        {
+          type: 'input_value',
+          name: 'INDEX_B',
+          check: 'Number'
+        }
+      ],
+      previousStatement: null,
+      nextStatement: null,
+      colour: 35,
+      tooltip: 'Swap Array Elements: Exchange the values at two indexes cleanly using a temporary value.\nWhen to use: In sorting algorithms when two cells are out of order.\nSyntax: temp = arr[a]; arr[a] = arr[b]; arr[b] = temp;'
+    },
+    {
       type: 'cv_array_length',
       message0: 'length of %1',
       args0: [
@@ -626,7 +648,18 @@ export const gameToolbox = {
       name: 'Variables',
       colour: '#ec4899',
       contents: [
-        { kind: 'block', type: 'cv_var_set' },
+        {
+          kind: 'block',
+          type: 'cv_var_set',
+          inputs: {
+            VALUE: {
+              shadow: {
+                type: 'math_number',
+                fields: { NUM: 0 }
+              }
+            }
+          }
+        },
         { kind: 'block', type: 'cv_var_change' },
         { kind: 'block', type: 'cv_var_get' },
         { kind: 'block', type: 'cv_math_op' },
@@ -768,6 +801,24 @@ export const gameToolbox = {
             }
           }
         },
+        {
+          kind: 'block',
+          type: 'cv_array_swap',
+          inputs: {
+            INDEX_A: {
+              shadow: {
+                type: 'math_number',
+                fields: { NUM: 0 }
+              }
+            },
+            INDEX_B: {
+              shadow: {
+                type: 'math_number',
+                fields: { NUM: 1 }
+              }
+            }
+          }
+        },
         { kind: 'block', type: 'cv_array_length' }
       ]
     }
@@ -800,7 +851,7 @@ export function getToolboxForLevel(level, showAll = false) {
       if (item.type === 'controls_repeat_ext' && allowed.has('cv_repeat')) return true;
       if (item.type === 'controls_if' && (allowed.has('cv_if') || allowed.has('cv_if_else'))) return true;
       // Allow math_number if cv_compare, cv_var_set, cv_array_get, or cv_array_set is allowed
-      if (item.type === 'math_number' && (allowed.has('cv_compare') || allowed.has('cv_var_set') || allowed.has('cv_var_change') || allowed.has('cv_fn_call_param') || allowed.has('cv_val_num') || allowed.has('cv_array_get') || allowed.has('cv_array_set') || allowed.has('cv_math_op') || allowed.has('cv_midpoint'))) return true;
+      if (item.type === 'math_number' && (allowed.has('cv_compare') || allowed.has('cv_var_set') || allowed.has('cv_var_change') || allowed.has('cv_fn_call_param') || allowed.has('cv_val_num') || allowed.has('cv_array_get') || allowed.has('cv_array_set') || allowed.has('cv_array_swap') || allowed.has('cv_math_op') || allowed.has('cv_midpoint'))) return true;
       if (item.type === 'cv_var_get' && (allowed.has('cv_var_get') || allowed.has('cv_compare') || allowed.has('cv_math_op') || allowed.has('cv_midpoint'))) return true;
       return false;
     });

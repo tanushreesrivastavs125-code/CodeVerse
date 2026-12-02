@@ -238,3 +238,202 @@ describe('Search Assessment Service & Parity', () => {
     assert.match(outcome.message, /Expected first matching index 0, but received 3/i);
   });
 });
+
+describe('Sorting Assessment Service & Mastery (Stage E5)', () => {
+  const buildBubbleSort = (arrName, { earlyExit = false } = {}) => [
+    { type: 'var_set', variable: 'passNum', value: 0 },
+    {
+      type: 'while',
+      condition: {
+        type: 'compare',
+        left: 'passNum',
+        op: '<',
+        right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: arrName }, right: 1 }
+      },
+      body: [
+        ...(earlyExit ? [{ type: 'var_set', variable: 'swapped', value: 0 }] : []),
+        { type: 'var_set', variable: 'j', value: 0 },
+        {
+          type: 'var_set',
+          variable: 'limit',
+          value: {
+            type: 'binary_op',
+            op: '-',
+            left: { type: 'binary_op', op: '-', left: { type: 'array_length', name: arrName }, right: 1 },
+            right: 'passNum'
+          }
+        },
+        {
+          type: 'while',
+          condition: { type: 'compare', left: 'j', op: '<', right: 'limit' },
+          body: [
+            {
+              type: 'if',
+              condition: {
+                type: 'compare',
+                left: { type: 'array_get', name: arrName, index: 'j' },
+                op: '>',
+                right: { type: 'array_get', name: arrName, index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+              },
+              body: [
+                {
+                  type: 'array_swap',
+                  name: arrName,
+                  indexA: 'j',
+                  indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 }
+                },
+                ...(earlyExit ? [{ type: 'var_set', variable: 'swapped', value: 1 }] : [])
+              ]
+            },
+            { type: 'var_change', variable: 'j', amount: 1 }
+          ]
+        },
+        ...(earlyExit
+          ? [{
+              type: 'if',
+              condition: { type: 'compare', left: 'swapped', op: '==', right: 0 },
+              body: [{ type: 'break' }]
+            }]
+          : []),
+        { type: 'var_change', variable: 'passNum', amount: 1 }
+      ]
+    }
+  ];
+
+  const buildSelectionSort = (arrName) => [
+    { type: 'var_set', variable: 'i', value: 0 },
+    {
+      type: 'while',
+      condition: {
+        type: 'compare',
+        left: 'i',
+        op: '<',
+        right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: arrName }, right: 1 }
+      },
+      body: [
+        { type: 'var_set', variable: 'minIdx', value: 'i' },
+        { type: 'var_set', variable: 'j', value: { type: 'binary_op', op: '+', left: 'i', right: 1 } },
+        {
+          type: 'while',
+          condition: { type: 'compare', left: 'j', op: '<', right: { type: 'array_length', name: arrName } },
+          body: [
+            {
+              type: 'if',
+              condition: {
+                type: 'compare',
+                left: { type: 'array_get', name: arrName, index: 'j' },
+                op: '<',
+                right: { type: 'array_get', name: arrName, index: 'minIdx' }
+              },
+              body: [{ type: 'var_set', variable: 'minIdx', value: 'j' }]
+            },
+            { type: 'var_change', variable: 'j', amount: 1 }
+          ]
+        },
+        {
+          type: 'if',
+          condition: { type: 'compare', left: 'minIdx', op: '!=', right: 'i' },
+          body: [{ type: 'array_swap', name: arrName, indexA: 'i', indexB: 'minIdx' }]
+        },
+        { type: 'var_change', variable: 'i', amount: 1 }
+      ]
+    }
+  ];
+
+  test('valid general sorting algorithms pass all private Stage E5 sorting fixtures', () => {
+    assert.equal(runLevelAssessment(53, buildBubbleSort('data')).passed, true);
+    assert.equal(runLevelAssessment(54, buildBubbleSort('packets', { earlyExit: true })).passed, true);
+    assert.equal(runLevelAssessment(55, buildSelectionSort('cores')).passed, true);
+    assert.equal(runLevelAssessment(56, buildBubbleSort('keys', { earlyExit: true })).passed, true);
+  });
+
+  test('Level 54 rejects bubble sort that fails to exit early on already-sorted input', () => {
+    // Sets swapped = 1 trivially so break condition is never taken even when array is already sorted
+    const nonBreakingBubble = [
+      { type: 'var_set', variable: 'passNum', value: 0 },
+      {
+        type: 'while',
+        condition: {
+          type: 'compare',
+          left: 'passNum',
+          op: '<',
+          right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'packets' }, right: 1 }
+        },
+        body: [
+          { type: 'var_set', variable: 'swapped', value: 1 },
+          { type: 'var_set', variable: 'j', value: 0 },
+          {
+            type: 'while',
+            condition: {
+              type: 'compare',
+              left: 'j',
+              op: '<',
+              right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'packets' }, right: 1 }
+            },
+            body: [
+              {
+                type: 'if',
+                condition: {
+                  type: 'compare',
+                  left: { type: 'array_get', name: 'packets', index: 'j' },
+                  op: '>',
+                  right: { type: 'array_get', name: 'packets', index: { type: 'binary_op', op: '+', left: 'j', right: 1 } }
+                },
+                body: [{ type: 'array_swap', name: 'packets', indexA: 'j', indexB: { type: 'binary_op', op: '+', left: 'j', right: 1 } }]
+              },
+              { type: 'var_change', variable: 'j', amount: 1 }
+            ]
+          },
+          {
+            type: 'if',
+            condition: { type: 'compare', left: 'swapped', op: '==', right: 0 },
+            body: [{ type: 'break' }]
+          },
+          { type: 'var_change', variable: 'passNum', amount: 1 }
+        ]
+      }
+    ];
+    const outcome = runLevelAssessment(54, nonBreakingBubble);
+    assert.equal(outcome.passed, false);
+    assert.match(outcome.message, /early[- ]exit|swap-free pass|breaking out of the outer loop/i);
+  });
+
+  test('Level 55 rejects bubble sort exceeding selection-sort swap bound (N - 1)', () => {
+    const bubbleOn55 = buildBubbleSort('cores');
+    const outcome = runLevelAssessment(55, bubbleOn55);
+    assert.equal(outcome.passed, false);
+    assert.match(outcome.message, /Selection sort (check failed|should perform at most)/i);
+  });
+
+  test('sorting assessment rejects overwriting input array or altering original multiset', () => {
+    const overwriteWithInit = [
+      { type: 'array_init', name: 'keys', values: [-5, -5, 0, 3, 7, 9, 12] },
+      ...buildBubbleSort('keys', { earlyExit: true })
+    ];
+    const initRes = runLevelAssessment(56, overwriteWithInit);
+    assert.equal(initRes.passed, false);
+    assert.match(initRes.message, /Cannot re-initialize input array "keys"/i);
+
+    const mutateToFakeSorted = [
+      ...buildBubbleSort('keys', { earlyExit: true }),
+      {
+        type: 'if',
+        condition: { type: 'compare', left: { type: 'array_length', name: 'keys' }, op: '>', right: 0 },
+        body: [{ type: 'array_set', name: 'keys', index: 0, value: -999 }]
+      }
+    ];
+    const fakeRes = runLevelAssessment(56, mutateToFakeSorted);
+    assert.equal(fakeRes.passed, false);
+    assert.match(fakeRes.message, /original elements|no longer contains/i);
+  });
+
+  test('sorting assessment rejects program that sorts correctly and then crashes', () => {
+    const sortThenCrash = [
+      ...buildBubbleSort('keys', { earlyExit: true }),
+      { type: 'var_set', variable: 'bad', value: { type: 'array_get', name: 'keys', index: 9 } }
+    ];
+    const outcome = runLevelAssessment(56, sortThenCrash);
+    assert.equal(outcome.passed, false);
+    assert.match(outcome.message, /Sorting evaluation failed|out of bounds/i);
+  });
+});

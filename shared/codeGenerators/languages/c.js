@@ -49,6 +49,7 @@ export function generateC(ast, options = {}) {
   let hasWhile = false;
   let hasVariables = false;
   let hasArrays = false;
+  let hasSwap = false;
   let hasFunctions = false;
   let loopGuardCounter = 0;
 
@@ -297,6 +298,28 @@ export function generateC(ast, options = {}) {
           index: idxStr,
           value: valStr
         });
+      } else if (node.type === 'array_swap') {
+        hasArrays = true;
+        hasSwap = true;
+        const arrName = node.name || node.array;
+        const idxAStr = formatOperand(node.indexA !== undefined ? node.indexA : 0, 'c', options);
+        const idxBStr = formatOperand(node.indexB !== undefined ? node.indexB : 0, 'c', options);
+        const meta = {
+          blockId: node.blockId,
+          type: 'array_swap',
+          array: arrName,
+          indexA: idxAStr,
+          indexB: idxBStr
+        };
+        if (isRunnable) {
+          targetBuilder.addLine(depth, `_cv_arr_swap(&${arrName}, ${idxAStr}, ${idxBStr});`, node.nodeId, meta);
+        } else {
+          targetBuilder.addLine(depth, '{', node.nodeId, meta);
+          targetBuilder.addLine(depth + 1, `int temp = ${arrName}.data[${idxAStr}];`, node.nodeId, meta);
+          targetBuilder.addLine(depth + 1, `${arrName}.data[${idxAStr}] = ${arrName}.data[${idxBStr}];`, node.nodeId, meta);
+          targetBuilder.addLine(depth + 1, `${arrName}.data[${idxBStr}] = temp;`, node.nodeId, meta);
+          targetBuilder.addLine(depth, '}', node.nodeId, meta);
+        }
       } else if (node.type === 'if') {
         hasSensor = true;
         const condStr = formatCondition(node.condition, node.sensor, 'c', options);
@@ -383,6 +406,14 @@ export function generateC(ast, options = {}) {
       id: 'arrays',
       title: 'C Arrays and Indexing',
       text: 'In C, arrays are contiguous blocks of memory indexed from 0 to length - 1. Safe access checks index bounds to avoid illegal memory access.'
+    });
+  }
+
+  if (hasSwap) {
+    explanations.push({
+      id: 'swaps',
+      title: 'Temporary-Variable Swaps in C',
+      text: 'Swapping elements saves one value in int temp before writing back both positions, checking both indexes for valid bounds first.'
     });
   }
 

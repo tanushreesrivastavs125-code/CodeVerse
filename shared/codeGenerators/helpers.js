@@ -265,6 +265,10 @@ export function collectProgramVariables(ast) {
         walkOperand(node.index);
         walkOperand(node.value);
       }
+      if (node.type === 'array_swap') {
+        walkOperand(node.indexA);
+        walkOperand(node.indexB);
+      }
       if (node.type === 'fn_call' && Array.isArray(node.args)) {
         for (const arg of node.args) walkOperand(arg);
       }
@@ -309,12 +313,16 @@ export function collectProgramArrays(ast) {
     if (!Array.isArray(nodes)) return;
     for (const node of nodes) {
       if (!node || typeof node !== 'object') continue;
-      if (node.type === 'array_init' || node.type === 'array_set') {
+      if (node.type === 'array_init' || node.type === 'array_set' || node.type === 'array_swap') {
         const a = node.name || node.array;
         if (a && typeof a === 'string') arrays.add(a);
         if (node.type === 'array_set') {
           walkOperand(node.index);
           walkOperand(node.value);
+        }
+        if (node.type === 'array_swap') {
+          walkOperand(node.indexA);
+          walkOperand(node.indexB);
         }
       }
       if (node.type === 'var_set' || node.type === 'var_change') {
