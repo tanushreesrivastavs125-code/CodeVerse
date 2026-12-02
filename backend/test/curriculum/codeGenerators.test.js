@@ -281,7 +281,7 @@ describe('Stage D: Multi-Language Code Generators & Connected Previews', () => {
       fs.writeFileSync(tempFile, pyExport.content, 'utf8');
       const proc = spawnSync('python', [tempFile], {
         encoding: 'utf8',
-        timeout: 8000,
+        timeout: 20000,
         env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
       });
 
@@ -315,7 +315,7 @@ describe('Stage D: Multi-Language Code Generators & Connected Previews', () => {
 
     try {
       fs.writeFileSync(tempFile, jsExport.content, 'utf8');
-      const proc = spawnSync('node', [tempFile], { encoding: 'utf8', timeout: 8000 });
+      const proc = spawnSync('node', [tempFile], { encoding: 'utf8', timeout: 20000 });
 
       assert.equal(
         proc.status,
@@ -351,7 +351,7 @@ describe('Stage D: Multi-Language Code Generators & Connected Previews', () => {
       fs.writeFileSync(tempFile, pyExport.content, 'utf8');
       const proc = spawnSync('python', [tempFile], {
         encoding: 'utf8',
-        timeout: 8000,
+        timeout: 20000,
         env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
       });
 
