@@ -2369,7 +2369,12 @@ export function diagnoseFailure(level, finalState, _program) {
     };
   }
 
-  if (finalState?.message?.includes('Challenge evaluation failed')) {
+  if (
+    finalState?.message?.includes('Challenge evaluation failed') ||
+    finalState?.message?.includes('Linear search evaluation failed') ||
+    finalState?.message?.includes('Binary search evaluation failed') ||
+    finalState?.message?.includes('Assessment failed')
+  ) {
     return {
       diagnosis: `Observed Mistake: ${finalState.message}`,
       suggestion: 'Suggestion: Make sure your search algorithm handles both present targets and absent targets (returning -1).',
