@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getLevelCurriculum, VISUAL_LEGEND } from '../../../../../shared/curriculum.js';
+import { getLevelCurriculum, VISUAL_LEGEND, BLOCK_DEFINITIONS } from '../../../../../shared/curriculum.js';
 import { InteractiveDemoSandbox } from './InteractiveDemoSandbox.jsx';
 
 /**
@@ -33,6 +33,9 @@ export function LessonIntroductionModal({
   if (!isOpen || !level) return null;
 
   const curriculum = getLevelCurriculum(level.id);
+  const introducedItems = (curriculum.introducedBlocks || [])
+    .map((item) => (typeof item === 'string' ? BLOCK_DEFINITIONS[item] || { type: item, name: item, syntax: item, purpose: '', tip: '' } : item))
+    .filter(Boolean);
   const legendItems = curriculum.visualLegend && curriculum.visualLegend.length > 0
     ? curriculum.visualLegend
     : Object.values(VISUAL_LEGEND);
@@ -167,15 +170,15 @@ export function LessonIntroductionModal({
         )}
 
         {/* Newly Introduced Blocks */}
-        {curriculum.introducedBlocks && curriculum.introducedBlocks.length > 0 && (
+        {introducedItems.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               New Blocks Introduced in this Lesson
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.65rem' }}>
-              {curriculum.introducedBlocks.map((blk) => (
+              {introducedItems.map((blk, idx) => (
                 <div
-                  key={blk.type}
+                  key={blk.type || idx}
                   style={{
                     padding: '0.75rem 0.9rem',
                     backgroundColor: 'var(--bg-secondary)',

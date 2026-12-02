@@ -1786,4 +1786,29 @@ test('Stage E6 recursion mechanics: base cases, unwinding, return values, local 
   const noUnwindRes = simulate(lvl59, noUnwindProg);
   assert.equal(noUnwindRes.passed, false);
   assert.match(noUnwindRes.message, /after the recursive call|unwind/i);
+
+  // 6. Composite operands in condition produce string labels (never raw AST objects) for UI telemetry
+  const compSim = simulate(
+    { ...levels[54] },
+    [
+      { type: 'var_set', variable: 'i', value: 0 },
+      {
+        type: 'while',
+        condition: {
+          type: 'compare',
+          left: 'i',
+          op: '<',
+          right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'cores' }, right: 1 }
+        },
+        body: [{ type: 'var_change', variable: 'i', amount: 1 }]
+      }
+    ]
+  );
+  const compFrames = compSim.frames.filter(f => f.lastComparison);
+  assert.ok(compFrames.length > 0);
+  for (const f of compFrames) {
+    assert.equal(typeof f.lastComparison.left, 'string');
+    assert.equal(typeof f.lastComparison.right, 'string');
+  }
+  assert.ok(compFrames.some(f => f.lastComparison.right === 'cores.length - 1'));
 });

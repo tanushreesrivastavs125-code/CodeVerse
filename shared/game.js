@@ -1909,6 +1909,24 @@ export function simulate(level, program, options = {}) {
     throw new Error(`Invalid operand in expression: ${JSON.stringify(operand)}`);
   }
 
+  function formatOperandLabel(op) {
+    if (typeof op === 'number' || typeof op === 'string') return String(op);
+    if (!op || typeof op !== 'object') return '0';
+    if (op.type === 'literal') return String(op.value);
+    if (op.type === 'var_get') return String(op.var || op.variable || 'var');
+    if (op.type === 'array_get') return `${op.name || op.array}[${formatOperandLabel(op.index ?? 0)}]`;
+    if (op.type === 'array_length') return `${op.name || op.array}.length`;
+    if (op.type === 'binary_op' || op.type === 'math_op') {
+      return `${formatOperandLabel(op.left)} ${op.op || '+'} ${formatOperandLabel(op.right)}`;
+    }
+    if (op.type === 'midpoint') return `midpoint(${formatOperandLabel(op.low)}, ${formatOperandLabel(op.high)})`;
+    if (op.type === 'fn_call') {
+      const args = Array.isArray(op.args) ? op.args.map(formatOperandLabel).join(', ') : '';
+      return `${op.name || 'fn'}(${args})`;
+    }
+    return String(op.var ?? op.name ?? '');
+  }
+
   function evaluateCondition(cond, nodeSensor, currentLoopDepth = 0) {
     if (nodeSensor) {
       const outcome = sensor(nodeSensor);
@@ -1950,10 +1968,10 @@ export function simulate(level, program, options = {}) {
           : null;
         const leftLabel = leftCell
           ? `${leftCell.name}[${leftCell.index}]`
-          : (typeof cond.left === 'string' ? cond.left : (cond.left?.var ?? cond.left?.name ?? cond.left));
+          : formatOperandLabel(cond.left);
         const rightLabel = rightCell
           ? `${rightCell.name}[${rightCell.index}]`
-          : (typeof cond.right === 'string' ? cond.right : (cond.right?.var ?? cond.right?.name ?? cond.right));
+          : formatOperandLabel(cond.right);
         let outcome = false;
         switch (cond.op) {
           case '<': outcome = leftVal < rightVal; break;

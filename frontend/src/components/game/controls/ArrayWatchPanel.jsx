@@ -406,7 +406,7 @@ export function ArrayWatchPanel({
         >
           <span>⚖️</span>
           <span>
-            Comparing: <code>{lastComparison.left}</code> ({lastComparison.leftVal}) {lastComparison.op} <code>{lastComparison.right}</code> ({lastComparison.rightVal}) ➔ <strong>{lastComparison.outcome ? 'TRUE' : 'FALSE'}</strong>
+            Comparing: <code>{typeof lastComparison.left === 'object' ? JSON.stringify(lastComparison.left) : String(lastComparison.left ?? '')}</code> ({lastComparison.leftVal}) {lastComparison.op} <code>{typeof lastComparison.right === 'object' ? JSON.stringify(lastComparison.right) : String(lastComparison.right ?? '')}</code> ({lastComparison.rightVal}) ➔ <strong>{lastComparison.outcome ? 'TRUE' : 'FALSE'}</strong>
             {isSortingMode && lastComparison.leftCell && lastComparison.rightCell && (
               <span style={{ marginLeft: '0.45rem', color: 'var(--text-secondary)' }}>
                 {sortingMode === 'selection'

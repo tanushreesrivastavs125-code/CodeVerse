@@ -118,6 +118,13 @@ export async function getCampaignLevels(userId) {
       maxActions: level.maxActions ?? null,
       requireLoops: Boolean(level.requireLoops),
       requireSensors: Boolean(level.requireSensors),
+      allowRecursion: Boolean(level.allowRecursion),
+      allowFunctionReturns: Boolean(level.allowFunctionReturns),
+      ...(level.searchMode ? { searchMode: level.searchMode } : {}),
+      ...(level.sortingMode ? { sortingMode: level.sortingMode } : {}),
+      ...(level.recursionMode ? { recursionMode: level.recursionMode } : {}),
+      ...(level.initialArrays ? { initialArrays: level.initialArrays } : {}),
+      ...(level.initialVariables ? { initialVariables: level.initialVariables } : {}),
       completed: isCompleted,
       stars: progress ? progress.stars : 0,
       unlocked: isUnlocked
@@ -340,7 +347,7 @@ export async function runCampaignLevel({ userId, levelId, program }) {
     stars: finalStars,
     frames: simResult.frames,
     state: simResult.state,
-    message: simResult.message,
+    message: nextLevelExists ? simResult.message : 'All sectors secured! Final core challenge complete.',
     earned: {
       xp: awardedXp,
       coins: awardedCoins

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { ApiClientError } from '../api/client.js';
 
@@ -18,8 +18,7 @@ export function LoginView() {
 
   // If already authenticated, redirect
   if (isAuthenticated) {
-    navigate(destination, { replace: true });
-    return null;
+    return <Navigate to={destination} replace />;
   }
 
   const handleSubmit = async (e) => {

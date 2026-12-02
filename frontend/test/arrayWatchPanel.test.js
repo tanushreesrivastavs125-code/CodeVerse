@@ -289,4 +289,60 @@ describe('ArrayWatchPanel Component Invariants', () => {
     assert.ok(container.querySelector('[data-testid="cell-sorted-cores-0"]'), 'Placed left item [0] marked confirmed sorted');
     assert.equal(container.querySelector('[data-testid="cell-sorted-cores-1"]'), null, 'Unplaced item [1] not marked sorted');
   });
+
+  test('renders composite expression comparison labels from canonical simulation safely without throwing', async () => {
+    const { simulate, levels } = await import('../../shared/game.js');
+    const l55 = levels[54];
+    const sim = simulate(l55, [
+      { type: 'var_set', variable: 'i', value: 0 },
+      {
+        type: 'while',
+        condition: {
+          type: 'compare',
+          left: 'i',
+          op: '<',
+          right: { type: 'binary_op', op: '-', left: { type: 'array_length', name: 'cores' }, right: 1 }
+        },
+        body: [
+          { type: 'var_set', variable: 'minIdx', value: 'i' },
+          { type: 'var_set', variable: 'j', value: { type: 'binary_op', op: '+', left: 'i', right: 1 } },
+          {
+            type: 'while',
+            condition: { type: 'compare', left: 'j', op: '<', right: { type: 'array_length', name: 'cores' } },
+            body: [
+              {
+                type: 'if',
+                condition: {
+                  type: 'compare',
+                  left: { type: 'array_get', name: 'cores', index: 'j' },
+                  op: '<',
+                  right: { type: 'array_get', name: 'cores', index: 'minIdx' }
+                },
+                body: [{ type: 'var_set', variable: 'minIdx', value: 'j' }]
+              },
+              { type: 'var_change', variable: 'j', amount: 1 }
+            ]
+          },
+          { type: 'array_swap', name: 'cores', indexA: 'i', indexB: 'minIdx' },
+          { type: 'var_change', variable: 'i', amount: 1 }
+        ]
+      }
+    ]);
+
+    const condFrame = sim.frames.find(f => f.lastComparison && String(f.lastComparison.right).includes('.length'));
+    assert.ok(condFrame, 'Composite length comparison frame must exist');
+    assert.equal(typeof condFrame.lastComparison.left, 'string');
+    assert.equal(typeof condFrame.lastComparison.right, 'string');
+
+    await act(async () => {
+      root.render(
+        React.createElement(ArrayWatchPanel, {
+          level: l55,
+          activeFrame: condFrame
+        })
+      );
+    });
+
+    assert.ok(container.textContent.includes('cores.length - 1'));
+  });
 });

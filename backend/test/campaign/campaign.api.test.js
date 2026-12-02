@@ -525,6 +525,12 @@ describe('Campaign & Game API Contracts (/api/game)', () => {
         assert.equal(lvl.recursionCases, undefined, `Level ${lvl.id} must not leak private recursionCases in API response`);
         assert.equal(lvl.assessment, undefined, `Level ${lvl.id} must not leak assessment config in API response`);
       }
+      const apiLvl60 = body.data.find((l) => l.id === 60);
+      assert.equal(apiLvl60?.allowRecursion, true, 'API Level 60 must preserve allowRecursion');
+      assert.equal(apiLvl60?.allowFunctionReturns, true, 'API Level 60 must preserve allowFunctionReturns');
+      assert.deepEqual(apiLvl60?.initialVariables, { targetN: 3, answer: 0 }, 'API Level 60 must preserve initialVariables');
+      const apiLvl61 = body.data.find((l) => l.id === 61);
+      assert.deepEqual(apiLvl61?.initialArrays, { beacons: [4, 9, -2, 15, 7] }, 'API Level 61 must preserve initialArrays');
     });
 
     test('POST /api/game/levels/56/run rejects hardcoded-length sort crashing on varied assessment fixtures', async () => {
