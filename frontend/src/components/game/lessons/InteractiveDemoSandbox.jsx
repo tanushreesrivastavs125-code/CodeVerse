@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { simulate } from '../../../../../shared/game.js';
 import { ArrayWatchPanel } from '../controls/ArrayWatchPanel.jsx';
+import { CallStackPanel } from '../controls/CallStackPanel.jsx';
 
 const DIRECTION_ARROWS = ['→', '↓', '←', '↑'];
 const DIRECTION_NAMES = ['East (0°)', 'South (90°)', 'West (180°)', 'North (270°)'];
@@ -270,6 +271,15 @@ export function InteractiveDemoSandbox({ workedExample }) {
           activeFrame={currentFrame}
           level={demoLevel}
           variables={currentFrame.variables || {}}
+        />
+      )}
+
+      {/* Call Stack / Recursion Unwind Preview for Procedure/Recursion Demos */}
+      {(demoLevel.allowRecursion || (currentFrame.callStack && currentFrame.callStack.length > 0) || currentFrame.fnReturn) && (
+        <CallStackPanel
+          activeFrame={currentFrame}
+          level={demoLevel}
+          program={workedExample?.program || []}
         />
       )}
 

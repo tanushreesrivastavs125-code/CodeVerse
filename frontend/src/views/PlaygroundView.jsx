@@ -261,7 +261,7 @@ export function PlaygroundView() {
     if (!activeLevel) return;
 
     // 1. Client-side AST validation
-    const validation = validateProgramAST(program);
+    const validation = validateProgramAST(program, activeLevel);
     if (!validation.valid) {
       setError(validation.error);
       return;

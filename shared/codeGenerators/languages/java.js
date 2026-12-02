@@ -7,7 +7,9 @@ import {
   collectGlobalVariables,
   collectFunctionLocals,
   collectProgramArrays,
-  partitionAst
+  partitionAst,
+  endsWithUnconditionalReturn,
+  hasAstRecursion
 } from '../helpers.js';
 
 /**
@@ -51,6 +53,8 @@ export function generateJava(ast, options = {}) {
   let hasArrays = false;
   let hasSwap = false;
   let hasFunctions = false;
+  let hasReturn = false;
+  const hasRecursion = hasAstRecursion(ast);
   let loopGuardCounter = 0;
 
   const { functions, body } = partitionAst(ast);
@@ -95,12 +99,13 @@ export function generateJava(ast, options = {}) {
   for (const fn of functions) {
     const fnLocals = collectFunctionLocals(fn);
     const paramDecls = (fn.params || []).map(p => `int ${p}`).join(', ');
-    builder.addLine(0, `public static void ${fn.name}(${paramDecls}) {`, fn.nodeId, {
+    const retType = fn.returnsValue ? 'int' : 'void';
+    builder.addLine(0, `public static ${retType} ${fn.name}(${paramDecls}) {`, fn.nodeId, {
       blockId: fn.blockId,
       type: 'fn_def',
       name: fn.name
     });
-    functionsBuilder.addLine(0, `public static void ${fn.name}(${paramDecls}) {`);
+    functionsBuilder.addLine(0, `public static ${retType} ${fn.name}(${paramDecls}) {`);
 
     if (isRunnable) {
       builder.addLine(1, `_cv_enter_fn("${fn.name}");`);
@@ -125,6 +130,10 @@ export function generateJava(ast, options = {}) {
       functionsBuilder.addLine(1, 'try {');
       compileNodes(builder, fn.body || [], 2, 0);
       compileNodes(functionsBuilder, fn.body || [], 2, 0);
+      if (fn.returnsValue && !endsWithUnconditionalReturn(fn.body)) {
+        builder.addLine(2, `throw _cv_missing_return("${fn.name}");`);
+        functionsBuilder.addLine(2, `throw _cv_missing_return("${fn.name}");`);
+      }
       builder.addLine(1, '} finally {');
       functionsBuilder.addLine(1, '} finally {');
       builder.addLine(2, '_cv_exit_fn();');
@@ -338,6 +347,22 @@ export function generateJava(ast, options = {}) {
           blockId: node.blockId,
           type: 'if'
         });
+      } else if (node.type === 'return') {
+        hasReturn = true;
+        const hasValue = node.value !== undefined && node.value !== null;
+        if (hasValue) {
+          const valStr = formatOperand(node.value, 'java', options);
+          const expr = isRunnable ? `_cv_check_return(${valStr})` : valStr;
+          targetBuilder.addLine(depth, `return ${expr};`, node.nodeId, {
+            blockId: node.blockId,
+            type: 'return'
+          });
+        } else {
+          targetBuilder.addLine(depth, 'return;', node.nodeId, {
+            blockId: node.blockId,
+            type: 'return'
+          });
+        }
       } else if (node.type === 'break') {
         targetBuilder.addLine(depth, 'break;', node.nodeId, {
           blockId: node.blockId,
@@ -363,7 +388,23 @@ export function generateJava(ast, options = {}) {
     explanations.push({
       id: 'functions',
       title: 'Routines and Methods in Java',
-      text: 'In Java, "public static void name(params)" declares a procedure. Calling the procedure passes arguments into its parameters.'
+      text: 'In Java, static methods ("public static void name(...)" or "public static int name(...)") declare reusable procedures and integer-returning functions.'
+    });
+  }
+
+  if (hasRecursion) {
+    explanations.push({
+      id: 'recursion',
+      title: 'Java Call Stack and Recursion',
+      text: 'Each recursive method call allocates its own Java stack frame for parameters and locals until a base case returns and unwinds the stack.'
+    });
+  }
+
+  if (hasReturn) {
+    explanations.push({
+      id: 'returns',
+      title: 'Java Return Statements',
+      text: 'In Java, "return" exits the current method call immediately, returning void control or an integer result.'
     });
   }
 

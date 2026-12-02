@@ -437,3 +437,172 @@ describe('Sorting Assessment Service & Mastery (Stage E5)', () => {
     assert.match(outcome.message, /Sorting evaluation failed|out of bounds/i);
   });
 });
+
+describe('Stage E6 Recursion Assessment Engine (Backend-Only Fixtures)', () => {
+  const buildSumToProgram = () => [
+    {
+      type: 'fn_def',
+      name: 'sum_to',
+      params: ['n'],
+      returnsValue: true,
+      returnType: 'int',
+      body: [
+        { type: 'if', condition: { type: 'compare', left: 'n', op: '<=', right: 0 }, body: [{ type: 'return', value: 0 }] },
+        {
+          type: 'return',
+          value: {
+            type: 'binary_op',
+            op: '+',
+            left: 'n',
+            right: { type: 'fn_call', name: 'sum_to', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] }
+          }
+        }
+      ]
+    },
+    { type: 'var_set', variable: 'answer', value: { type: 'fn_call', name: 'sum_to', args: ['targetN'] } }
+  ];
+
+  const buildScanProgram = () => [
+    {
+      type: 'fn_def',
+      name: 'scan',
+      params: ['i'],
+      returnsValue: true,
+      returnType: 'int',
+      body: [
+        { type: 'if', condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'beacons' } }, body: [{ type: 'return', value: -1 }] },
+        { type: 'if', condition: { type: 'compare', left: { type: 'array_get', name: 'beacons', index: 'i' }, op: '==', right: 'target' }, body: [{ type: 'return', value: 'i' }] },
+        { type: 'return', value: { type: 'fn_call', name: 'scan', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] } }
+      ]
+    },
+    { type: 'var_set', variable: 'found', value: { type: 'fn_call', name: 'scan', args: [0] } }
+  ];
+
+  const buildCountMatchesProgram = () => [
+    {
+      type: 'fn_def',
+      name: 'count_matches',
+      params: ['i'],
+      returnsValue: true,
+      returnType: 'int',
+      body: [
+        { type: 'if', condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'signals' } }, body: [{ type: 'return', value: 0 }] },
+        {
+          type: 'if',
+          condition: { type: 'compare', left: { type: 'array_get', name: 'signals', index: 'i' }, op: '==', right: 'target' },
+          body: [{
+            type: 'return',
+            value: {
+              type: 'binary_op',
+              op: '+',
+              left: 1,
+              right: { type: 'fn_call', name: 'count_matches', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] }
+            }
+          }]
+        },
+        { type: 'return', value: { type: 'fn_call', name: 'count_matches', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] } }
+      ]
+    },
+    { type: 'var_set', variable: 'count', value: { type: 'fn_call', name: 'count_matches', args: [0] } }
+  ];
+
+  test('Levels 60, 61, and 62 pass all hidden backend recursion cases including base/empty/negative cases', () => {
+    assert.equal(runLevelAssessment(60, buildSumToProgram()).passed, true);
+    assert.equal(runLevelAssessment(61, buildScanProgram()).passed, true);
+    assert.equal(runLevelAssessment(62, buildCountMatchesProgram()).passed, true);
+  });
+
+  test('Level 60 rejects iterative loop or hardcoded answer instead of recursive return function', () => {
+    const iterativeSum = [
+      {
+        type: 'fn_def',
+        name: 'sum_to',
+        params: ['n'],
+        returnsValue: true,
+        returnType: 'int',
+        body: [{ type: 'return', value: 6 }]
+      },
+      { type: 'var_set', variable: 'answer', value: { type: 'fn_call', name: 'sum_to', args: ['targetN'] } }
+    ];
+    const outcome = runLevelAssessment(60, iterativeSum);
+    assert.equal(outcome.passed, false);
+  });
+
+  test('Level 61 rejects missing base case crash and post-answer crash', () => {
+    const infiniteScan = [
+      {
+        type: 'fn_def',
+        name: 'scan',
+        params: ['i'],
+        returnsValue: true,
+        returnType: 'int',
+        body: [
+          { type: 'if', condition: { type: 'compare', left: { type: 'array_get', name: 'beacons', index: 'i' }, op: '==', right: 'target' }, body: [{ type: 'return', value: 'i' }] },
+          { type: 'return', value: { type: 'fn_call', name: 'scan', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] } }
+        ]
+      },
+      { type: 'var_set', variable: 'found', value: { type: 'fn_call', name: 'scan', args: [0] } }
+    ];
+    const infiniteOutcome = runLevelAssessment(61, infiniteScan);
+    assert.equal(infiniteOutcome.passed, false);
+
+    const answerThenCrash = [
+      ...buildScanProgram(),
+      { type: 'var_set', variable: 'boom', value: { type: 'array_get', name: 'beacons', index: 9 } }
+    ];
+    const crashOutcome = runLevelAssessment(61, answerThenCrash);
+    assert.equal(crashOutcome.passed, false);
+    assert.match(crashOutcome.message, /Recursion evaluation failed|out of bounds/i);
+  });
+
+  test('Level 62 rejects mutating signals array and rejects iterative workaround without recursive calls', () => {
+    const mutatingCount = [
+      {
+        type: 'fn_def',
+        name: 'count_matches',
+        params: ['i'],
+        returnsValue: true,
+        returnType: 'int',
+        body: [
+          { type: 'if', condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'signals' } }, body: [{ type: 'return', value: 0 }] },
+          { type: 'array_set', name: 'signals', index: 'i', value: 0 },
+          { type: 'return', value: { type: 'fn_call', name: 'count_matches', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] } }
+        ]
+      },
+      { type: 'var_set', variable: 'count', value: { type: 'fn_call', name: 'count_matches', args: [0] } }
+    ];
+    const mutRes = runLevelAssessment(62, mutatingCount);
+    assert.equal(mutRes.passed, false);
+
+    const loopOnly = [
+      {
+        type: 'fn_def',
+        name: 'count_matches',
+        params: ['i'],
+        returnsValue: true,
+        returnType: 'int',
+        body: [
+          { type: 'var_set', variable: 'acc', value: 0 },
+          { type: 'var_set', variable: 'idx', value: 'i' },
+          {
+            type: 'while',
+            condition: { type: 'compare', left: 'idx', op: '<', right: { type: 'array_length', name: 'signals' } },
+            body: [
+              {
+                type: 'if',
+                condition: { type: 'compare', left: { type: 'array_get', name: 'signals', index: 'idx' }, op: '==', right: 'target' },
+                body: [{ type: 'var_change', variable: 'acc', amount: 1 }]
+              },
+              { type: 'var_change', variable: 'idx', amount: 1 }
+            ]
+          },
+          { type: 'return', value: 'acc' }
+        ]
+      },
+      { type: 'var_set', variable: 'count', value: { type: 'fn_call', name: 'count_matches', args: [0] } }
+    ];
+    const loopRes = runLevelAssessment(62, loopOnly);
+    assert.equal(loopRes.passed, false);
+    assert.match(loopRes.message, /did not make any recursive calls|calls itself recursively/i);
+  });
+});

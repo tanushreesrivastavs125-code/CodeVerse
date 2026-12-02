@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compileBlockSequence,
+  compileWorkspaceToAST,
   validateProgramAST,
   programToPreviewCode
 } from '../src/components/game/blockly/astCompiler.js';
@@ -385,5 +386,113 @@ describe('Blockly AST Compiler & Validation Rules', () => {
     const preview = programToPreviewCode(ast);
     assert.ok(preview.includes('let minIdx = i;'));
     assert.ok(preview.includes('const temp = cores[i]; cores[i] = cores[minIdx]; cores[minIdx] = temp;'));
+  });
+
+  test('compiles recursive returning function blocks, return statements, and gates recursion on allowRecursion', () => {
+    const fnDefBlock = {
+      type: 'cv_fn_def_return',
+      id: 'fn_sum',
+      getFieldValue: (f) => (f === 'NAME' ? 'sum_to' : (f === 'PARAM' ? 'n' : null)),
+      getInputTargetBlock: (port) => {
+        if (port !== 'DO') return null;
+        return {
+          type: 'cv_if',
+          id: 'if_base',
+          getFieldValue: () => null,
+          getInputTargetBlock: (p) => {
+            if (p === 'SENSOR') {
+              return {
+                type: 'cv_compare',
+                getFieldValue: () => '<=',
+                getInputTargetBlock: (cp) => (
+                  cp === 'LEFT'
+                    ? { type: 'cv_var_get', getFieldValue: () => 'n' }
+                    : { type: 'math_number', getFieldValue: () => 0 }
+                )
+              };
+            }
+            if (p === 'DO') {
+              return {
+                type: 'cv_return',
+                id: 'ret_zero',
+                getFieldValue: () => null,
+                getInputTargetBlock: (rp) => (rp === 'VALUE' ? { type: 'math_number', getFieldValue: () => 0 } : null),
+                getNextBlock: () => null
+              };
+            }
+            return null;
+          },
+          getNextBlock: () => ({
+            type: 'cv_return',
+            id: 'ret_rec',
+            getFieldValue: () => null,
+            getInputTargetBlock: (rp) => {
+              if (rp !== 'VALUE') return null;
+              return {
+                type: 'cv_math_op',
+                getFieldValue: () => '+',
+                getInputTargetBlock: (mp) => {
+                  if (mp === 'LEFT') return { type: 'cv_var_get', getFieldValue: () => 'n' };
+                  if (mp === 'RIGHT') {
+                    return {
+                      type: 'cv_fn_call_expr',
+                      getFieldValue: (cf) => (cf === 'NAME' ? 'sum_to' : null),
+                      getInputTargetBlock: (cp) => (
+                        cp === 'ARG'
+                          ? {
+                              type: 'cv_math_op',
+                              getFieldValue: () => '-',
+                              getInputTargetBlock: (sp) => (
+                                sp === 'LEFT'
+                                  ? { type: 'cv_var_get', getFieldValue: () => 'n' }
+                                  : { type: 'math_number', getFieldValue: () => 1 }
+                              )
+                            }
+                          : null
+                      )
+                    };
+                  }
+                  return null;
+                }
+              };
+            },
+            getNextBlock: () => null
+          })
+        };
+      },
+      getNextBlock: () => null
+    };
+
+    const callAssignBlock = {
+      type: 'cv_var_set',
+      id: 'set_ans',
+      getFieldValue: (f) => (f === 'VAR' ? 'answer' : null),
+      getInputTargetBlock: (p) => (
+        p === 'VALUE'
+          ? {
+              type: 'cv_fn_call_expr',
+              getFieldValue: () => 'sum_to',
+              getInputTargetBlock: (ap) => (ap === 'ARG' ? { type: 'math_number', getFieldValue: () => 3 } : null)
+            }
+          : null
+      ),
+      getNextBlock: () => null
+    };
+
+    const ast = compileWorkspaceToAST({
+      getTopBlocks: () => [fnDefBlock, callAssignBlock]
+    });
+
+    assert.equal(ast[0].type, 'fn_def');
+    assert.equal(ast[0].returnsValue, true);
+    assert.equal(ast[1].value.type, 'fn_call');
+
+    assert.equal(validateProgramAST(ast, { allowRecursion: true, allowFunctionReturns: true }).valid, true);
+    assert.equal(validateProgramAST(ast, { allowRecursion: false, allowFunctionReturns: false }).valid, false);
+
+    const preview = programToPreviewCode(ast);
+    assert.ok(preview.includes('function sum_to(n) {'));
+    assert.ok(preview.includes('return 0;'));
+    assert.ok(preview.includes('let answer = sum_to(3);'));
   });
 });

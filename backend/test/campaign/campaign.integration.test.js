@@ -1130,6 +1130,115 @@ describe('Real MongoDB Replica Set Integration Verification', () => {
           ]
         },
         move, activate, move, move, move, jump, move, collect, move, move, pulse, pulse, pulse, move, move, move
+      ],
+      57: [
+        {
+          type: 'fn_def',
+          name: 'step_run',
+          params: ['n'],
+          body: [
+            { type: 'if', condition: { type: 'compare', left: 'n', op: '<=', right: 0 }, body: [{ type: 'return' }] },
+            move,
+            { type: 'fn_call', name: 'step_run', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] }
+          ]
+        },
+        { type: 'fn_call', name: 'step_run', args: [4] }
+      ],
+      58: [
+        {
+          type: 'fn_def',
+          name: 'countdown',
+          params: ['steps'],
+          body: [
+            { type: 'if', condition: { type: 'compare', left: 'steps', op: '<=', right: 0 }, body: [{ type: 'return' }] },
+            move,
+            { type: 'if', sensor: 'energy', body: [collect] },
+            { type: 'fn_call', name: 'countdown', args: [{ type: 'binary_op', op: '-', left: 'steps', right: 1 }] }
+          ]
+        },
+        { type: 'fn_call', name: 'countdown', args: [6] }
+      ],
+      59: [
+        {
+          type: 'fn_def',
+          name: 'patrol',
+          params: ['n'],
+          body: [
+            { type: 'if', condition: { type: 'compare', left: 'n', op: '<=', right: 0 }, body: [activate, right, right, { type: 'return' }] },
+            move,
+            { type: 'fn_call', name: 'patrol', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] },
+            move
+          ]
+        },
+        { type: 'fn_call', name: 'patrol', args: [3] },
+        left, move, move
+      ],
+      60: [
+        {
+          type: 'fn_def',
+          name: 'sum_to',
+          params: ['n'],
+          returnsValue: true,
+          returnType: 'int',
+          body: [
+            { type: 'if', condition: { type: 'compare', left: 'n', op: '<=', right: 0 }, body: [{ type: 'return', value: 0 }] },
+            {
+              type: 'return',
+              value: {
+                type: 'binary_op',
+                op: '+',
+                left: 'n',
+                right: { type: 'fn_call', name: 'sum_to', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] }
+              }
+            }
+          ]
+        },
+        { type: 'var_set', variable: 'answer', value: { type: 'fn_call', name: 'sum_to', args: ['targetN'] } },
+        repeat(5, move), collect, repeat(3, move)
+      ],
+      61: [
+        {
+          type: 'fn_def',
+          name: 'scan',
+          params: ['i'],
+          returnsValue: true,
+          returnType: 'int',
+          body: [
+            { type: 'if', condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'beacons' } }, body: [{ type: 'return', value: -1 }] },
+            { type: 'if', condition: { type: 'compare', left: { type: 'array_get', name: 'beacons', index: 'i' }, op: '==', right: 'target' }, body: [{ type: 'return', value: 'i' }] },
+            { type: 'return', value: { type: 'fn_call', name: 'scan', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] } }
+          ]
+        },
+        { type: 'var_set', variable: 'found', value: { type: 'fn_call', name: 'scan', args: [0] } },
+        move, activate, repeat(4, move), collect, repeat(2, move)
+      ],
+      62: [
+        {
+          type: 'fn_def',
+          name: 'count_matches',
+          params: ['i'],
+          returnsValue: true,
+          returnType: 'int',
+          body: [
+            { type: 'if', condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'signals' } }, body: [{ type: 'return', value: 0 }] },
+            {
+              type: 'if',
+              condition: { type: 'compare', left: { type: 'array_get', name: 'signals', index: 'i' }, op: '==', right: 'target' },
+              body: [{
+                type: 'return',
+                value: {
+                  type: 'binary_op',
+                  op: '+',
+                  left: 1,
+                  right: { type: 'fn_call', name: 'count_matches', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] }
+                }
+              }]
+            },
+            { type: 'return', value: { type: 'fn_call', name: 'count_matches', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] } }
+          ]
+        },
+        { type: 'var_set', variable: 'count', value: { type: 'fn_call', name: 'count_matches', args: [0] } },
+        move, activate, move, move, move, jump, move, collect, move, move, pulse, pulse, pulse, move, move, move
       ]
     };
 

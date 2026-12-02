@@ -422,4 +422,51 @@ describe('Stage D: Multi-Language Code Generators & Connected Previews', () => {
       }
     }
   });
+
+  test('recursive returning functions generate typed signatures, return expressions, and recursion explanations in all 6 languages', () => {
+    const recAst = [
+      {
+        type: 'fn_def',
+        name: 'scan',
+        params: ['i'],
+        returnsValue: true,
+        returnType: 'int',
+        body: [
+          {
+            type: 'if',
+            condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'beacons' } },
+            body: [{ type: 'return', value: -1 }]
+          },
+          {
+            type: 'if',
+            condition: { type: 'compare', left: { type: 'array_get', name: 'beacons', index: 'i' }, op: '==', right: 'target' },
+            body: [{ type: 'return', value: 'i' }]
+          },
+          {
+            type: 'return',
+            value: { type: 'fn_call', name: 'scan', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] }
+          }
+        ]
+      },
+      { type: 'var_set', variable: 'found', value: { type: 'fn_call', name: 'scan', args: [0] } }
+    ];
+
+    for (const lang of SUPPORTED_LANGUAGES) {
+      const res = generateCode(recAst, lang);
+      assert.ok(res.code.length > 0, `${lang} code must be non-empty`);
+      assert.ok(res.explanations.some((e) => e.id === 'recursion'), `${lang} must include recursion explanation`);
+      assert.ok(res.explanations.some((e) => e.id === 'returns'), `${lang} must include returns explanation`);
+      if (lang === 'plainEnglish') {
+        assert.ok(res.code.includes('returns a number'));
+        assert.ok(res.code.includes('Return'));
+      } else if (lang === 'java' || lang === 'cpp' || lang === 'c') {
+        assert.ok(res.code.includes('int scan('), `${lang} returning function must have int signature`);
+        assert.ok(res.code.includes('return'), `${lang} must emit return statements`);
+        assert.ok(res.globalVars?.includes('target'), `${lang} must include read-only global "target" in globalVars`);
+      } else {
+        assert.ok(res.code.includes('return'), `${lang} must emit return statements`);
+        assert.ok(res.code.includes('target'), `${lang} must reference global "target"`);
+      }
+    }
+  });
 });

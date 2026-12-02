@@ -7,7 +7,9 @@ import {
   collectGlobalVariables,
   collectFunctionLocals,
   collectProgramArrays,
-  partitionAst
+  partitionAst,
+  endsWithUnconditionalReturn,
+  hasAstRecursion
 } from '../helpers.js';
 
 /**
@@ -51,6 +53,8 @@ export function generateJavaScript(ast, options = {}) {
   let hasArrays = false;
   let hasSwap = false;
   let hasFunctions = false;
+  let hasReturn = false;
+  const hasRecursion = hasAstRecursion(ast);
   let loopGuardCounter = 0;
 
   const { functions, body } = partitionAst(ast);
@@ -119,6 +123,9 @@ export function generateJavaScript(ast, options = {}) {
     if (isRunnable) {
       builder.addLine(1, 'try {');
       compileNodes(fn.body || [], 2, 0);
+      if (fn.returnsValue && !endsWithUnconditionalReturn(fn.body)) {
+        builder.addLine(2, `throw _cv_missing_return('${fn.name}');`);
+      }
       builder.addLine(1, '} finally {');
       builder.addLine(2, '_cv_exit_fn();');
       builder.addLine(1, '}');
@@ -326,6 +333,22 @@ export function generateJavaScript(ast, options = {}) {
           blockId: node.blockId,
           type: 'if'
         });
+      } else if (node.type === 'return') {
+        hasReturn = true;
+        const hasValue = node.value !== undefined && node.value !== null;
+        if (hasValue) {
+          const valStr = formatOperand(node.value, 'javascript', options);
+          const expr = isRunnable ? `_cv_check_return(drone, ${valStr})` : valStr;
+          builder.addLine(depth, `return ${expr};`, node.nodeId, {
+            blockId: node.blockId,
+            type: 'return'
+          });
+        } else {
+          builder.addLine(depth, 'return;', node.nodeId, {
+            blockId: node.blockId,
+            type: 'return'
+          });
+        }
       } else if (node.type === 'break') {
         builder.addLine(depth, 'break;', node.nodeId, {
           blockId: node.blockId,
@@ -351,6 +374,22 @@ export function generateJavaScript(ast, options = {}) {
       id: 'functions',
       title: 'Routines and Functions',
       text: 'Functions bundle instructions into reusable procedures with separate local frames. Parameters receive arguments when the function is called.'
+    });
+  }
+
+  if (hasRecursion) {
+    explanations.push({
+      id: 'recursion',
+      title: 'Recursion and the Call Stack',
+      text: 'A recursive function calls itself on a smaller step while the caller frame waits on the stack until the base case returns and unwinds.'
+    });
+  }
+
+  if (hasReturn) {
+    explanations.push({
+      id: 'returns',
+      title: 'Return Statements',
+      text: 'In JavaScript, "return" ends the active call frame immediately and passes a computed integer back to the caller expression.'
     });
   }
 

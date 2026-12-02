@@ -280,6 +280,38 @@ export const BLOCK_DEFINITIONS = {
     description: 'Swaps the values at two zero-based indexes in an array (validates both indexes first). Equivalent to using a temporary variable: temp = arr[a]; arr[a] = arr[b]; arr[b] = temp.',
     syntax: 'swap arr[a] and arr[b]',
     tip: 'Use after comparing two cells that are out of order, such as arr[j] > arr[j + 1].'
+  },
+  cv_fn_def_return: {
+    type: 'cv_fn_def_return',
+    name: 'Define Returning Function',
+    category: 'Routines',
+    description: 'Defines a named function with a parameter that computes and returns a bounded integer result (-10,000 to 10,000).',
+    syntax: 'function name(param) -> int { return value; }',
+    tip: 'Every path through a returning function must execute a Return Value block before ending.'
+  },
+  cv_return_void: {
+    type: 'cv_return_void',
+    name: 'Return Early (Base Case)',
+    category: 'Routines',
+    description: 'Stops executing the current procedure frame and unwinds back to its caller—essential for stopping recursion at a base case.',
+    syntax: 'return;',
+    tip: 'Place inside an if-check at the top of a recursive procedure (e.g., if n <= 0 return).'
+  },
+  cv_return: {
+    type: 'cv_return',
+    name: 'Return Integer Value',
+    category: 'Routines',
+    description: 'Exits the current function immediately and sends the computed integer result back to the waiting caller expression.',
+    syntax: 'return expression;',
+    tip: 'Use in both the base case (e.g., return 0) and the recursive step (e.g., return n + sum(n - 1)).'
+  },
+  cv_fn_call_expr: {
+    type: 'cv_fn_call_expr',
+    name: 'Call Function (Value)',
+    category: 'Routines',
+    description: 'Calls a returning function with an argument and plugs its returned integer directly into arithmetic or variable assignment.',
+    syntax: 'name(arg)',
+    tip: 'The caller frame pauses safely until this recursive call returns its integer answer.'
   }
 };
 
@@ -2649,13 +2681,410 @@ function generateStageE5Curriculum() {
   };
 }
 
-// Populate full 56-level curriculum
+/**
+ * Stage E6 Curriculum: Levels 57–62 (Recursion Core — Final Planned Core Chapter).
+ */
+function generateStageE6Curriculum() {
+  return {
+    57: {
+      id: 57,
+      title: 'Base Case Protocol',
+      zone: 'Recursion Core',
+      objective: 'Write a recursive procedure with a base case that stops when n <= 0.',
+      learningObjective: 'Understand what recursion is, why every recursive procedure needs a base case, and how passing a smaller argument reaches it.',
+      newConcept: 'Base Cases & Recursive Procedures',
+      prerequisites: ['Level 38: Procedural Mastery Climax'],
+      practisedSkills: ['Base-case stopping guard', 'Self-referential routine call', 'Bounded call stack'],
+      introducedBlocks: ['cv_return_void'],
+      allowedBlocks: ['cv_move', 'cv_left', 'cv_right', 'cv_fn_def_param', 'cv_fn_call_param', 'cv_return_void', 'cv_if', 'cv_compare', 'cv_var_get', 'cv_math_op', 'cv_val_num'],
+      conceptExplanation: 'Recursion happens when a routine calls itself to solve a smaller version of the same problem! Without a stopping rule—called the BASE CASE—it would keep calling forever until hitting the call stack depth limit (8 frames). Putting "if n <= 0 then return early" first makes recursion safe.',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.floor, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'Safe Recursive Step-Down with Base Case',
+        explanation: 'Call step_run(4). Frames n=4, 3, 2, 1 each take one step and recurse on n - 1. Frame n=0 hits the base case and returns cleanly!',
+        demoLevel: { id: 'demo-57', title: 'Base Case Demo', map: ['#######', '#S...G#', '#######'], direction: 0, bossHealth: 0, allowRecursion: true, requireRecursion: true, requireBaseCase: true, recursionMode: 'base_case' },
+        demoMap: ['#######', '#S...G#', '#######'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          {
+            type: 'fn_def',
+            name: 'step_run',
+            params: ['n'],
+            body: [
+              {
+                type: 'if',
+                condition: { type: 'compare', left: 'n', op: '<=', right: 0 },
+                body: [{ type: 'return' }]
+              },
+              { type: 'move' },
+              {
+                type: 'fn_call',
+                name: 'step_run',
+                args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }]
+              }
+            ]
+          },
+          { type: 'fn_call', name: 'step_run', args: [4] }
+        ],
+        expectedOutcome: { passed: true, finalPosition: { x: 5, y: 1 } }
+      },
+      commonMistake: {
+        mistake: 'Forgetting the base case (if n <= 0 return) or calling step_run(n) instead of step_run(n - 1), causing infinite recursion.',
+        correction: 'Always test the base case first AND make sure each recursive call moves the argument closer to the base case.'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Define routine step_run with parameter n and call step_run(4).' },
+        { level: 2, label: 'Helpful Concept', text: 'Inside step_run(n), check "if n <= 0 then return early" at the very top.' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'After the base case, add Move Forward and call step_run(n - 1).' }
+      ],
+      postSuccessExplanation: 'Base case mastered! Every call frame checked n <= 0 and reduced n by 1, keeping the call stack cleanly bounded.'
+    },
+    58: {
+      id: 58,
+      title: 'Recursive Countdown',
+      zone: 'Recursion Core',
+      objective: 'Implement a bounded recursive countdown that steps forward and harvests shards.',
+      learningObjective: 'Trace how each recursive call creates an independent local parameter frame along a countdown.',
+      newConcept: 'Bounded Recursive Countdown',
+      prerequisites: ['Level 57: Base Case Protocol'],
+      practisedSkills: ['Countdown parameter tracing', 'Conditional sensor check inside recursion', 'Frame depth tracking'],
+      introducedBlocks: [],
+      allowedBlocks: ['cv_move', 'cv_collect', 'cv_fn_def_param', 'cv_fn_call_param', 'cv_return_void', 'cv_if', 'cv_sensor', 'cv_compare', 'cv_var_get', 'cv_math_op', 'cv_val_num'],
+      conceptExplanation: 'Each recursive call creates its own isolated stack frame with its own copy of "steps" (6, 5, 4, 3, 2, 1, 0). Watch the Call Stack panel: older callers stay paused in WAITING state while newer frames count down toward 0!',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.energy, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'Counting Down Across 6 Shards',
+        explanation: 'countdown(6) checks steps <= 0, moves, collects any shard, and recurses on steps - 1 without exceeding the 8-frame limit.',
+        demoLevel: { id: 'demo-58', title: 'Countdown Demo', map: ['#########', '#S.C.C.G#', '#########'], direction: 0, bossHealth: 0, allowRecursion: true, requireRecursion: true, requireBaseCase: true, recursionMode: 'countdown' },
+        demoMap: ['#########', '#S.C.C.G#', '#########'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          {
+            type: 'fn_def',
+            name: 'countdown',
+            params: ['steps'],
+            body: [
+              {
+                type: 'if',
+                condition: { type: 'compare', left: 'steps', op: '<=', right: 0 },
+                body: [{ type: 'return' }]
+              },
+              { type: 'move' },
+              {
+                type: 'if',
+                sensor: 'energy',
+                body: [{ type: 'collect' }]
+              },
+              {
+                type: 'fn_call',
+                name: 'countdown',
+                args: [{ type: 'binary_op', op: '-', left: 'steps', right: 1 }]
+              }
+            ]
+          },
+          { type: 'fn_call', name: 'countdown', args: [6] }
+        ],
+        expectedOutcome: { passed: true, collectedCount: 2, finalPosition: { x: 7, y: 1 } }
+      },
+      commonMistake: {
+        mistake: 'Trying to call countdown with a value greater than 7, which exceeds the 8-frame stack bound before reaching 0.',
+        correction: 'Keep the starting argument bounded (countdown(6)) and pass steps - 1 on every recursive call.'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Define countdown(steps), handle base case steps <= 0, and call countdown(6).' },
+        { level: 2, label: 'Helpful Concept', text: 'Each call frame moves once, checks if energy on tile -> collect, then recurses with steps - 1.' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'Build: if steps <= 0 return early; move; if energy -> collect; call countdown(steps - 1).' }
+      ],
+      postSuccessExplanation: 'Clean countdown! Every frame stored its own parameter value independently without overwriting any waiting caller.'
+    },
+    59: {
+      id: 59,
+      title: 'Down & Unwind',
+      zone: 'Recursion Core',
+      objective: 'Observe pre-call movement and post-call return movement during stack unwinding.',
+      learningObjective: 'Distinguish code executed before a recursive call from code that resumes afterwards as frames unwind.',
+      newConcept: 'Pre-Call Work & Stack Unwinding',
+      prerequisites: ['Level 58: Recursive Countdown'],
+      practisedSkills: ['Suspended caller resumption', 'Post-recursion unwinding actions', 'Stack LIFO order'],
+      introducedBlocks: [],
+      allowedBlocks: ['cv_move', 'cv_left', 'cv_right', 'cv_activate', 'cv_fn_def_param', 'cv_fn_call_param', 'cv_return_void', 'cv_if', 'cv_compare', 'cv_var_get', 'cv_math_op', 'cv_val_num'],
+      conceptExplanation: 'What happens AFTER a recursive call? While the deeper frame runs, the caller waits right at the recursive call line ("This call waits here while the smaller problem is solved."). When the base case returns, callers resume in Last-In-First-Out (LIFO) order—moving the drone back step by step as the stack unwinds!',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.terminal, VISUAL_LEGEND.bridge, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'Outward Descent & Unwinding Return',
+        explanation: 'patrol(3) moves East 3 times on the way down, activates T and turns 180 degrees at base case n=0, then unwinds 3 West moves back to (1,1)!',
+        demoLevel: { id: 'demo-59', title: 'Stack Unwind Demo', map: ['#######', '#S..T##', '#B#####', '#G#####', '#######'], direction: 0, bossHealth: 0, allowRecursion: true, requireRecursion: true, requireBaseCase: true, requireUnwindAction: true, recursionMode: 'unwind' },
+        demoMap: ['#######', '#S..T##', '#B#####', '#G#####', '#######'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          {
+            type: 'fn_def',
+            name: 'patrol',
+            params: ['n'],
+            body: [
+              {
+                type: 'if',
+                condition: { type: 'compare', left: 'n', op: '<=', right: 0 },
+                body: [
+                  { type: 'activate' },
+                  { type: 'right' },
+                  { type: 'right' },
+                  { type: 'return' }
+                ]
+              },
+              { type: 'move' },
+              {
+                type: 'fn_call',
+                name: 'patrol',
+                args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }]
+              },
+              { type: 'move' }
+            ]
+          },
+          { type: 'fn_call', name: 'patrol', args: [3] },
+          { type: 'left' },
+          { type: 'move' },
+          { type: 'move' }
+        ],
+        expectedOutcome: { passed: true, bridgeDeployed: true, finalPosition: { x: 1, y: 3 } }
+      },
+      commonMistake: {
+        mistake: 'Forgetting to put a Move Forward block AFTER the recursive call, or putting Turn Around outside the base case so it rotates multiple times.',
+        correction: 'Turn around only once in the base case (n <= 0); put one Move before the recursive call and one Move after it.'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Walk East to T on the way down, turn around at T in the base case, and walk back during unwinding.' },
+        { level: 2, label: 'Helpful Concept', text: 'Any blocks placed AFTER the recursive call block execute automatically once deeper frames finish!' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'Base case n <= 0: activate, right, right, return. Else: move, call patrol(n - 1), move. Then left, move, move.' }
+      ],
+      postSuccessExplanation: 'You watched stack unwinding in action! Every waiting frame remembered where it paused and completed its post-call move in reverse order.'
+    },
+    60: {
+      id: 60,
+      title: 'Return Signal',
+      zone: 'Recursion Core',
+      objective: 'Compute a recursive integer sum using return values and expression calls.',
+      learningObjective: 'Distinguish void procedures from value-returning functions and trace how returned integers combine during unwinding.',
+      newConcept: 'Numeric Return Values & Call Expressions',
+      prerequisites: ['Level 59: Down & Unwind'],
+      practisedSkills: ['Returning function definitions', 'Return expression syntax', 'Nested expression resumption'],
+      introducedBlocks: ['cv_fn_def_return', 'cv_return', 'cv_fn_call_expr'],
+      allowedBlocks: ['cv_move', 'cv_collect', 'cv_repeat', 'cv_fn_def_return', 'cv_return', 'cv_fn_call_expr', 'cv_if', 'cv_compare', 'cv_var_set', 'cv_var_get', 'cv_math_op', 'cv_val_num'],
+      conceptExplanation: 'Unlike procedures that just perform steps, a FUNCTION returns an integer back to whoever called it! In sum_to(n), base case n <= 0 returns 0, while larger calls return n + sum_to(n - 1). Each waiting frame keeps its own n safe until the smaller call returns its number!',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.energy, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'Computing Triangular Sum Recursively',
+        explanation: 'sum_to(3) waits for sum_to(2), which waits for sum_to(1), which waits for sum_to(0)=0, returning 0 -> 1 -> 3 -> 6 into answer!',
+        demoLevel: { id: 'demo-60', title: 'Return Values Demo', map: ['###########', '#S....C..G#', '###########'], direction: 0, bossHealth: 0, allowRecursion: true, allowFunctionReturns: true, requireRecursion: true, requireBaseCase: true, requireReturnValue: true, recursionMode: 'return_value', initialVariables: { targetN: 3, answer: 0 } },
+        demoMap: ['###########', '#S....C..G#', '###########'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          {
+            type: 'fn_def',
+            name: 'sum_to',
+            params: ['n'],
+            returnsValue: true,
+            returnType: 'int',
+            body: [
+              {
+                type: 'if',
+                condition: { type: 'compare', left: 'n', op: '<=', right: 0 },
+                body: [{ type: 'return', value: 0 }]
+              },
+              {
+                type: 'return',
+                value: {
+                  type: 'binary_op',
+                  op: '+',
+                  left: 'n',
+                  right: {
+                    type: 'fn_call',
+                    name: 'sum_to',
+                    args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            type: 'var_set',
+            variable: 'answer',
+            value: { type: 'fn_call', name: 'sum_to', args: ['targetN'] }
+          },
+          { type: 'repeat', count: 5, body: [{ type: 'move' }] },
+          { type: 'collect' },
+          { type: 'repeat', count: 3, body: [{ type: 'move' }] }
+        ],
+        expectedOutcome: { passed: true, collectedCount: 1, finalPosition: { x: 9, y: 1 } }
+      },
+      commonMistake: {
+        mistake: 'Using a returning function without "return value", or hardcoding answer = 6 instead of calling sum_to(targetN).',
+        correction: 'Use "define function ... returns integer", return 0 when n <= 0, and return n + sum_to(n - 1).'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Define returning function sum_to(n) and store the result of sum_to(targetN) inside answer.' },
+        { level: 2, label: 'Helpful Concept', text: 'Base case: if n <= 0 return 0. Recursive case: return n + call function sum_to(n - 1).' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'After setting answer = sum_to(targetN), move 5 times to C, collect, then move 3 times to G.' }
+      ],
+      postSuccessExplanation: 'Return signal received! Each frame combined its local n with the returned smaller sum without losing its own state.'
+    },
+    61: {
+      id: 61,
+      title: 'Recursive Array Scan',
+      zone: 'Recursion Core',
+      objective: 'Find target index in an array using recursion instead of loops.',
+      learningObjective: 'Translate linear array scanning into recursive base cases: index out of range (-1) and match found (i).',
+      newConcept: 'Recursive Array Traversal',
+      prerequisites: ['Level 60: Return Signal', 'Level 47: Early Search Termination'],
+      practisedSkills: ['Dual base cases (bounds + match)', 'Recursive tail index forwarding', 'Dynamic length checking'],
+      introducedBlocks: [],
+      allowedBlocks: ['cv_move', 'cv_collect', 'cv_activate', 'cv_repeat', 'cv_fn_def_return', 'cv_return', 'cv_fn_call_expr', 'cv_if', 'cv_compare', 'cv_var_set', 'cv_var_get', 'cv_array_get', 'cv_array_length', 'cv_math_op', 'cv_val_num'],
+      conceptExplanation: 'You can search arrays recursively with NO loops! Function scan(i) checks two base cases in order: (1) if i >= length of beacons, we checked every cell without finding target so return -1; (2) if beacons[i] == target, return i immediately! Otherwise, return scan(i + 1).',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.terminal, VISUAL_LEGEND.bridge, VISUAL_LEGEND.energy, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'Searching Beacons Without Loops',
+        explanation: 'scan(0) inspects index 0, recursing upward through beacons until target is matched or length is reached.',
+        demoLevel: { id: 'demo-61', title: 'Recursive Scan Demo', map: ['##########', '#STBB.C.G#', '##########'], direction: 0, bossHealth: 0, allowRecursion: true, allowFunctionReturns: true, requireRecursion: true, requireBaseCase: true, requireReturnValue: true, requireArray: true, recursionMode: 'array_search', initialArrays: { beacons: [4, 9, -2, 15, 7] }, initialVariables: { target: 15, found: -1 } },
+        demoMap: ['##########', '#STBB.C.G#', '##########'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          {
+            type: 'fn_def',
+            name: 'scan',
+            params: ['i'],
+            returnsValue: true,
+            returnType: 'int',
+            body: [
+              {
+                type: 'if',
+                condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'beacons' } },
+                body: [{ type: 'return', value: -1 }]
+              },
+              {
+                type: 'if',
+                condition: { type: 'compare', left: { type: 'array_get', name: 'beacons', index: 'i' }, op: '==', right: 'target' },
+                body: [{ type: 'return', value: 'i' }]
+              },
+              {
+                type: 'return',
+                value: { type: 'fn_call', name: 'scan', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] }
+              }
+            ]
+          },
+          {
+            type: 'var_set',
+            variable: 'found',
+            value: { type: 'fn_call', name: 'scan', args: [0] }
+          },
+          { type: 'move' },
+          { type: 'activate' },
+          { type: 'repeat', count: 4, body: [{ type: 'move' }] },
+          { type: 'collect' },
+          { type: 'repeat', count: 2, body: [{ type: 'move' }] }
+        ],
+        expectedOutcome: { passed: true, bridgeDeployed: true, collectedCount: 1, finalPosition: { x: 8, y: 1 } }
+      },
+      commonMistake: {
+        mistake: 'Reading beacons[i] BEFORE checking i >= length of beacons, which crashes with Array index out of bounds on the empty/end case.',
+        correction: 'Always check the boundary base case i >= length of beacons BEFORE accessing beacons[i].'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Define returning function scan(i) and store found = scan(0).' },
+        { level: 2, label: 'Helpful Concept', text: 'Check bounds first (if i >= length of beacons return -1), then check match (if beacons[i] == target return i).' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'Finally return scan(i + 1). After setting found = scan(0), activate T, collect energy, and fly to G.' }
+      ],
+      postSuccessExplanation: 'Recursive array traversal complete! Checking bounds first guarantees every empty, single-element, and missing-target case unwinds cleanly.'
+    },
+    62: {
+      id: 62,
+      title: 'Recursion Mastery Climax',
+      zone: 'Recursion Core',
+      objective: 'Independently solve a recursive array-counting challenge and conquer the final sector.',
+      learningObjective: 'Synthesize base cases, bounded recursion, return values, local state isolation, array reading, and combat navigation.',
+      newConcept: 'Recursion Mastery (Final Core Chapter)',
+      prerequisites: ['Level 61: Recursive Array Scan'],
+      practisedSkills: ['Independent recursive decomposition', 'Combining returned counts on unwind', 'Backend generalization across varied inputs'],
+      introducedBlocks: [],
+      allowedBlocks: ['cv_move', 'cv_left', 'cv_right', 'cv_jump', 'cv_collect', 'cv_activate', 'cv_pulse', 'cv_repeat', 'cv_fn_def_return', 'cv_return', 'cv_fn_call_expr', 'cv_if', 'cv_compare', 'cv_var_set', 'cv_var_get', 'cv_array_get', 'cv_array_length', 'cv_math_op', 'cv_val_num'],
+      conceptExplanation: 'Final Core-Concept Challenge! Write recursive function count_matches(i) returning how many elements in "signals" equal "target", and store count = count_matches(0). Notice backend verification tests empty arrays, all-matching arrays, missing targets, negative values, and duplicates without modifying "signals"!',
+      visualLegend: [VISUAL_LEGEND.robot, VISUAL_LEGEND.terminal, VISUAL_LEGEND.bridge, VISUAL_LEGEND.hazard, VISUAL_LEGEND.energy, VISUAL_LEGEND.guardian, VISUAL_LEGEND.exit],
+      workedExample: {
+        title: 'Recursive Match Counter & Final Extraction',
+        explanation: 'count_matches(i) returns 0 at the end of signals, returns 1 + count_matches(i + 1) on matches, or count_matches(i + 1) otherwise.',
+        demoLevel: { id: 'demo-62', title: 'Recursion Mastery Demo', map: ['###########', '#STB.C.X.G#', '###########'], direction: 0, bossHealth: 1, allowRecursion: true, allowFunctionReturns: true, requireRecursion: true, requireBaseCase: true, requireReturnValue: true, requireArray: true, requireRecursionMastery: true, recursionMode: 'mastery', initialArrays: { signals: [3, -1, 5, 0, 5] }, initialVariables: { target: 5, count: 0 } },
+        demoMap: ['###########', '#STB.C.X.G#', '###########'],
+        demoInitialState: { x: 1, y: 1, direction: 0 },
+        program: [
+          {
+            type: 'fn_def',
+            name: 'count_matches',
+            params: ['i'],
+            returnsValue: true,
+            returnType: 'int',
+            body: [
+              {
+                type: 'if',
+                condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'signals' } },
+                body: [{ type: 'return', value: 0 }]
+              },
+              {
+                type: 'if',
+                condition: { type: 'compare', left: { type: 'array_get', name: 'signals', index: 'i' }, op: '==', right: 'target' },
+                body: [
+                  {
+                    type: 'return',
+                    value: {
+                      type: 'binary_op',
+                      op: '+',
+                      left: 1,
+                      right: { type: 'fn_call', name: 'count_matches', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] }
+                    }
+                  }
+                ]
+              },
+              {
+                type: 'return',
+                value: { type: 'fn_call', name: 'count_matches', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] }
+              }
+            ]
+          },
+          {
+            type: 'var_set',
+            variable: 'count',
+            value: { type: 'fn_call', name: 'count_matches', args: [0] }
+          },
+          { type: 'move' },
+          { type: 'activate' },
+          { type: 'repeat', count: 3, body: [{ type: 'move' }] },
+          { type: 'collect' },
+          { type: 'move' },
+          { type: 'pulse' },
+          { type: 'repeat', count: 3, body: [{ type: 'move' }] }
+        ],
+        expectedOutcome: { passed: true, bridgeDeployed: true, collectedCount: 1, bossHP: 0, finalPosition: { x: 9, y: 1 } }
+      },
+      commonMistake: {
+        mistake: 'Forgetting to return 0 at i >= length of signals, or losing the + 1 count by not adding 1 to count_matches(i + 1).',
+        correction: 'Return 0 on bounds base case, 1 + count_matches(i + 1) when signals[i] == target, and count_matches(i + 1) otherwise.'
+      },
+      hints: [
+        { level: 1, label: 'Notice the Goal', text: 'Define count_matches(i) returning an integer count and store count = count_matches(0).' },
+        { level: 2, label: 'Helpful Concept', text: 'When signals[i] == target, return 1 + count_matches(i + 1); otherwise return count_matches(i + 1).' },
+        { level: 3, label: 'Step-by-Step Suggestion', text: 'Store count = count_matches(0), then move, activate, move x3, jump hazard, move, collect, move x2, pulse x3, move x3.' }
+      ],
+      postSuccessExplanation: '🏆 RECURSION CORE CONQUERED! You have completed all 12 districts and all core computer-science chapters of CodeVerse!'
+    }
+  };
+}
+
+// Populate full 62-level curriculum (Final planned core chapter: Stage E6 Recursion)
 Object.assign(LEVEL_CURRICULUM, generateAdvancedCurriculum());
 Object.assign(LEVEL_CURRICULUM, generateStageECurriculum());
 Object.assign(LEVEL_CURRICULUM, generateStageE2Curriculum());
 Object.assign(LEVEL_CURRICULUM, generateStageE3Curriculum());
 Object.assign(LEVEL_CURRICULUM, generateStageE4Curriculum());
 Object.assign(LEVEL_CURRICULUM, generateStageE5Curriculum());
+Object.assign(LEVEL_CURRICULUM, generateStageE6Curriculum());
 
 /**
  * Returns curriculum metadata for a specific level id.
@@ -2946,10 +3375,28 @@ export function diagnoseFailure(level, finalState, _program) {
     };
   }
 
-  if (finalState?.message?.includes('Call stack depth limit')) {
+  if (finalState?.message?.includes('Recursion evaluation failed')) {
     return {
-      diagnosis: 'Observed Mistake: The routine call stack exceeded the maximum depth limit of 8.',
-      suggestion: 'Suggestion: Avoid deeply nested routine calls. Use loops for repeating actions.',
+      diagnosis: `Observed Mistake: ${finalState.message}`,
+      suggestion: 'Suggestion: Ensure your recursive function handles empty/boundary base cases first, preserves input arrays without mutation, and returns the exact computed integer.',
+      hintTier: 2
+    };
+  }
+
+  if (finalState?.message?.includes('finished without returning an integer value') || finalState?.message?.includes('must return an integer value')) {
+    return {
+      diagnosis: 'Observed Mistake: A returning function reached a path without a Return Integer Value block.',
+      suggestion: 'Suggestion: Make sure every branch (both base case and recursive step) returns an integer value.',
+      hintTier: 2
+    };
+  }
+
+  if (finalState?.event === 'stack_limit' || finalState?.message?.includes('base case') || finalState?.message?.includes('Call stack depth limit') || finalState?.message?.includes('maximum total function calls')) {
+    return {
+      diagnosis: `Observed Mistake: ${finalState.message || 'The call stack exceeded the maximum depth limit of 8.'}`,
+      suggestion: curriculum.id >= 57
+        ? 'Suggestion: Check that your base case triggers first (e.g., if n <= 0 return) AND each recursive call passes a smaller argument (n - 1) or next index (i + 1).'
+        : 'Suggestion: Avoid deeply nested routine calls. Use loops for repeating actions.',
       hintTier: 2
     };
   }
