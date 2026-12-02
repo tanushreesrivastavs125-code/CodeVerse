@@ -62,6 +62,7 @@ function resolveLevelMeta(level) {
     par,
     bossHP,
     totalEnergy,
+    allowRecursion: Boolean(lvl.allowRecursion),
     initialArrays: lvl.initialArrays && typeof lvl.initialArrays === 'object' ? lvl.initialArrays : {},
     initialVariables: lvl.initialVariables && typeof lvl.initialVariables === 'object' ? lvl.initialVariables : {}
   };
@@ -500,17 +501,25 @@ function _cv_midpoint(drone, low, high) {
 // ==========================================
 // CALL STACK & RECURSION MANAGEMENT
 // ==========================================
+const ALLOW_RECURSION = ${meta.allowRecursion ? 'true' : 'false'};
 const _cv_call_stack = [];
+let _cv_total_calls = 0;
 let _cv_current_drone = null;
 
 function _cv_enter_fn(name) {
-  if (_cv_call_stack.includes(name)) {
+  if (!ALLOW_RECURSION && _cv_call_stack.includes(name)) {
     const msg = \`Recursion is not permitted in this stage. Function "\${name}" cannot call itself directly or indirectly.\`;
     if (_cv_current_drone) _cv_current_drone.fail(msg);
     throw new Error(msg);
   }
+  _cv_total_calls += 1;
+  if (_cv_total_calls > 60) {
+    const msg = 'Missing or unreachable base case: exceeded maximum 60 function calls.';
+    if (_cv_current_drone) _cv_current_drone.fail(msg);
+    throw new Error(msg);
+  }
   if (_cv_call_stack.length >= 8) {
-    const msg = 'Maximum call stack depth (8) exceeded.';
+    const msg = \`\${ALLOW_RECURSION ? 'Missing or unreachable base case: ' : ''}Maximum call stack depth (8) exceeded.\`;
     if (_cv_current_drone) _cv_current_drone.fail(msg);
     throw new Error(msg);
   }
@@ -523,12 +532,29 @@ function _cv_exit_fn() {
   }
 }
 
+function _cv_check_return(drone, val) {
+  const num = Math.trunc(Number(val));
+  if (!Number.isFinite(num) || num < -10000 || num > 10000) {
+    const msg = \`Return value out of bounds (\${val}). Must be between -10,000 and 10,000.\`;
+    if (drone) drone.fail(msg);
+    throw new Error(msg);
+  }
+  return num;
+}
+
+function _cv_missing_return(name) {
+  const msg = \`Function "\${name}" must return an integer value before ending.\`;
+  if (_cv_current_drone) _cv_current_drone.fail(msg);
+  return new Error(msg);
+}
+
 // ==========================================
 // LEARNER PROGRAM ENTRY POINT
 // ==========================================
 function runLearnerProgram(drone) {
   _cv_current_drone = drone;
   _cv_call_stack.length = 0;
+  _cv_total_calls = 0;
 ${codeRes.lines.map(line => '  ' + line).join('\n')}
 }
 
@@ -974,18 +1000,27 @@ def _cv_midpoint(drone, low, high):
 # ==========================================
 # CALL STACK & RECURSION MANAGEMENT
 # ==========================================
+ALLOW_RECURSION = ${meta.allowRecursion ? 'True' : 'False'}
 _cv_call_stack = []
+_cv_total_calls = 0
 _cv_current_drone = None
 
 def _cv_enter_fn(name):
-    global _cv_current_drone
-    if name in _cv_call_stack:
+    global _cv_current_drone, _cv_total_calls
+    if not ALLOW_RECURSION and name in _cv_call_stack:
         msg = f'Recursion is not permitted in this stage. Function "{name}" cannot call itself directly or indirectly.'
         if _cv_current_drone:
             _cv_current_drone.fail(msg)
         raise RuntimeError(msg)
+    _cv_total_calls += 1
+    if _cv_total_calls > 60:
+        msg = 'Missing or unreachable base case: exceeded maximum 60 function calls.'
+        if _cv_current_drone:
+            _cv_current_drone.fail(msg)
+        raise RuntimeError(msg)
     if len(_cv_call_stack) >= 8:
-        msg = 'Maximum call stack depth (8) exceeded.'
+        prefix = 'Missing or unreachable base case: ' if ALLOW_RECURSION else ''
+        msg = f'{prefix}Maximum call stack depth (8) exceeded.'
         if _cv_current_drone:
             _cv_current_drone.fail(msg)
         raise RuntimeError(msg)
@@ -995,13 +1030,29 @@ def _cv_exit_fn():
     if _cv_call_stack:
         _cv_call_stack.pop()
 
+def _cv_check_return(drone, val):
+    num = int(val)
+    if num < -10000 or num > 10000:
+        msg = f'Return value out of bounds ({num}). Must be between -10,000 and 10,000.'
+        if drone:
+            drone.fail(msg)
+        raise ValueError(msg)
+    return num
+
+def _cv_missing_return(name):
+    msg = f'Function "{name}" must return an integer value before ending.'
+    if _cv_current_drone:
+        _cv_current_drone.fail(msg)
+    return RuntimeError(msg)
+
 # ==========================================
 # LEARNER PROGRAM ENTRY POINT
 # ==========================================
 def run_learner_program(drone):
-    global _cv_current_drone
+    global _cv_current_drone, _cv_total_calls
     _cv_current_drone = drone
     _cv_call_stack.clear()
+    _cv_total_calls = 0
 ${codeRes.lines.map(line => '    ' + line).join('\n')}
 
 # ==========================================
@@ -1275,16 +1326,25 @@ ${mapLines}
     }
 
     public static Drone drone;
+    public static final boolean ALLOW_RECURSION = ${meta.allowRecursion ? 'true' : 'false'};
     public static List<String> _cv_call_stack = new ArrayList<>();
+    public static int _cv_total_calls = 0;
 
     public static void _cv_enter_fn(String name) {
-        if (_cv_call_stack.contains(name)) {
+        if (!ALLOW_RECURSION && _cv_call_stack.contains(name)) {
             String msg = "Recursion is not permitted in this stage. Function \\"" + name + "\\" cannot call itself directly or indirectly.";
             if (drone != null) drone.fail(msg);
             throw new IllegalStateException(msg);
         }
+        _cv_total_calls++;
+        if (_cv_total_calls > 60) {
+            String msg = "Missing or unreachable base case: exceeded maximum 60 function calls.";
+            if (drone != null) drone.fail(msg);
+            throw new IllegalStateException(msg);
+        }
         if (_cv_call_stack.size() >= 8) {
-            String msg = "Maximum call stack depth (8) exceeded.";
+            String prefix = ALLOW_RECURSION ? "Missing or unreachable base case: " : "";
+            String msg = prefix + "Maximum call stack depth (8) exceeded.";
             if (drone != null) drone.fail(msg);
             throw new IllegalStateException(msg);
         }
@@ -1295,6 +1355,21 @@ ${mapLines}
         if (!_cv_call_stack.isEmpty()) {
             _cv_call_stack.remove(_cv_call_stack.size() - 1);
         }
+    }
+
+    public static int _cv_check_return(int val) {
+        if (val < -10000 || val > 10000) {
+            String msg = "Return value out of bounds (" + val + "). Must be between -10,000 and 10,000.";
+            if (drone != null) drone.fail(msg);
+            throw new IllegalStateException(msg);
+        }
+        return val;
+    }
+
+    public static IllegalStateException _cv_missing_return(String name) {
+        String msg = "Function \\"" + name + "\\" must return an integer value before ending.";
+        if (drone != null) drone.fail(msg);
+        return new IllegalStateException(msg);
     }
 
     public static int[] _cv_arr_init(String name, int[] values) {
@@ -1433,6 +1508,7 @@ ${codeRes.functionsCode ? codeRes.functionsCode.split('\n').map(l => '    ' + l)
     public static void runLearnerProgram(Drone droneArg) {
         drone = droneArg;
         _cv_call_stack.clear();
+        _cv_total_calls = 0;
 ${codeRes.globalVars && codeRes.globalVars.length ? codeRes.globalVars.map(v => meta.initialVariables[v] !== undefined ? `        ${v} = drone.varSet("${v}", ${Math.trunc(Number(meta.initialVariables[v]))});` : `        ${v} = null;`).join('\n') : ''}
 ${codeRes.globalArrays && codeRes.globalArrays.length ? codeRes.globalArrays.map(a => Array.isArray(meta.initialArrays[a]) ? `        ${a} = new int[]{${meta.initialArrays[a].join(', ')}}; drone.arrays.put("${a}", ${a}.clone());` : `        ${a} = new int[0];`).join('\n') : ''}
 ${codeRes.bodyCode ? codeRes.bodyCode.split('\n').map(line => '        ' + line).join('\n') : ''}
@@ -1650,17 +1726,28 @@ public:
 
 static Drone drone;
 
+static const bool ALLOW_RECURSION = ${meta.allowRecursion ? 'true' : 'false'};
 static std::vector<std::string> _cv_call_stack;
+static int _cv_total_calls = 0;
 static void _cv_enter_fn(const std::string& name) {
-    for (const auto& item : _cv_call_stack) {
-        if (item == name) {
-            std::string msg = "Recursion is not permitted in this stage. Function \\"" + name + "\\" cannot call itself directly or indirectly.";
-            drone.fail(msg);
-            throw std::runtime_error(msg);
+    if (!ALLOW_RECURSION) {
+        for (const auto& item : _cv_call_stack) {
+            if (item == name) {
+                std::string msg = "Recursion is not permitted in this stage. Function \\"" + name + "\\" cannot call itself directly or indirectly.";
+                drone.fail(msg);
+                throw std::runtime_error(msg);
+            }
         }
     }
+    _cv_total_calls++;
+    if (_cv_total_calls > 60) {
+        std::string msg = "Missing or unreachable base case: exceeded maximum 60 function calls.";
+        drone.fail(msg);
+        throw std::runtime_error(msg);
+    }
     if (_cv_call_stack.size() >= 8) {
-        std::string msg = "Maximum call stack depth (8) exceeded.";
+        std::string prefix = ALLOW_RECURSION ? "Missing or unreachable base case: " : "";
+        std::string msg = prefix + "Maximum call stack depth (8) exceeded.";
         drone.fail(msg);
         throw std::runtime_error(msg);
     }
@@ -1671,6 +1758,26 @@ static void _cv_exit_fn() {
     if (!_cv_call_stack.empty()) {
         _cv_call_stack.pop_back();
     }
+}
+
+struct _CvCallGuard {
+    _CvCallGuard(const std::string& name) { _cv_enter_fn(name); }
+    ~_CvCallGuard() { _cv_exit_fn(); }
+};
+
+static int _cv_check_return(long long val) {
+    if (val < -10000 || val > 10000) {
+        std::string msg = "Return value out of bounds (" + std::to_string(val) + "). Must be between -10,000 and 10,000.";
+        drone.fail(msg);
+        throw std::runtime_error(msg);
+    }
+    return (int)val;
+}
+
+static int _cv_missing_return(const std::string& name) {
+    std::string msg = "Function \\"" + name + "\\" must return an integer value before ending.";
+    drone.fail(msg);
+    throw std::runtime_error(msg);
 }
 
 class CvVar {
@@ -1880,6 +1987,7 @@ ${codeRes.functionsCode || ''}
 
 void runLearnerProgram() {
     _cv_call_stack.clear();
+    _cv_total_calls = 0;
 ${codeRes.globalVars && codeRes.globalVars.length ? codeRes.globalVars.map(v => meta.initialVariables[v] !== undefined ? `    ${v}.reset(); ${v} = (long long)${Math.trunc(Number(meta.initialVariables[v]))};` : `    ${v}.reset();`).join('\n') : ''}
 ${codeRes.globalArrays && codeRes.globalArrays.length ? codeRes.globalArrays.map(a => Array.isArray(meta.initialArrays[a]) ? `    ${a}.init({${meta.initialArrays[a].join(', ')}});` : `    ${a}.clear();`).join('\n') : ''}
 ${codeRes.bodyCode ? codeRes.bodyCode.split('\n').map(line => '    ' + line).join('\n') : ''}
@@ -2041,19 +2149,30 @@ static void set_g_var(const char* name, int val) {
     }
 }
 
+static const bool ALLOW_RECURSION = ${meta.allowRecursion ? 'true' : 'false'};
 static char g_cv_call_stack[8][64];
 static int g_cv_call_depth = 0;
+static int g_cv_total_calls = 0;
 
 static void _cv_enter_fn(const char* name) {
-    for (int i = 0; i < g_cv_call_depth; i++) {
-        if (strcmp(g_cv_call_stack[i], name) == 0) {
-            snprintf(g_crash_reason, sizeof(g_crash_reason), "Recursion is not permitted in this stage. Function \\"%s\\" cannot call itself directly or indirectly.", name);
-            g_crashed = true;
-            return;
+    if (g_crashed) return;
+    if (!ALLOW_RECURSION) {
+        for (int i = 0; i < g_cv_call_depth; i++) {
+            if (strcmp(g_cv_call_stack[i], name) == 0) {
+                snprintf(g_crash_reason, sizeof(g_crash_reason), "Recursion is not permitted in this stage. Function \\"%s\\" cannot call itself directly or indirectly.", name);
+                g_crashed = true;
+                return;
+            }
         }
     }
+    g_cv_total_calls++;
+    if (g_cv_total_calls > 60) {
+        snprintf(g_crash_reason, sizeof(g_crash_reason), "Missing or unreachable base case: exceeded maximum 60 function calls.");
+        g_crashed = true;
+        return;
+    }
     if (g_cv_call_depth >= 8) {
-        snprintf(g_crash_reason, sizeof(g_crash_reason), "Maximum call stack depth (8) exceeded.");
+        snprintf(g_crash_reason, sizeof(g_crash_reason), "%sMaximum call stack depth (8) exceeded.", ALLOW_RECURSION ? "Missing or unreachable base case: " : "");
         g_crashed = true;
         return;
     }
@@ -2066,6 +2185,22 @@ static void _cv_exit_fn(void) {
     if (g_cv_call_depth > 0) {
         g_cv_call_depth--;
     }
+}
+
+static int _cv_check_return(long long val) {
+    if (g_crashed) return 0;
+    if (val < -10000 || val > 10000) {
+        g_crashed = true;
+        snprintf(g_crash_reason, sizeof(g_crash_reason), "Return value out of bounds (%lld). Must be between -10,000 and 10,000.", val);
+        return 0;
+    }
+    return (int)val;
+}
+
+static void _cv_missing_return(const char* name) {
+    if (g_crashed) return;
+    g_crashed = true;
+    snprintf(g_crash_reason, sizeof(g_crash_reason), "Function \\"%s\\" must return an integer value before ending.", name);
 }
 
 typedef struct {
@@ -2390,6 +2525,7 @@ ${codeRes.functionsCode || ''}
 
 void run_learner_program(void) {
     g_cv_call_depth = 0;
+    g_cv_total_calls = 0;
     g_arrays_count = 0;
 ${codeRes.globalVars && codeRes.globalVars.length ? codeRes.globalVars.map(v => meta.initialVariables[v] !== undefined ? `    ${v} = _cv_var_init("${v}"); _cv_var_set(&${v}, ${Math.trunc(Number(meta.initialVariables[v]))});` : `    ${v} = _cv_var_init("${v}");`).join('\n') : ''}
 ${codeRes.globalArrays && codeRes.globalArrays.length ? codeRes.globalArrays.map(a => Array.isArray(meta.initialArrays[a]) ? `    { int _init_vals[] = { ${meta.initialArrays[a].length ? meta.initialArrays[a].join(', ') : '0'} }; _cv_arr_init(&${a}, "${a}", _init_vals, ${meta.initialArrays[a].length}); }` : '').filter(Boolean).join('\n') : ''}

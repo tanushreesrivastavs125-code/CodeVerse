@@ -7,7 +7,9 @@ import {
   collectGlobalVariables,
   collectFunctionLocals,
   collectProgramArrays,
-  partitionAst
+  partitionAst,
+  endsWithUnconditionalReturn,
+  hasAstRecursion
 } from '../helpers.js';
 
 /**
@@ -51,6 +53,8 @@ export function generateCpp(ast, options = {}) {
   let hasArrays = false;
   let hasSwap = false;
   let hasFunctions = false;
+  let hasReturn = false;
+  const hasRecursion = hasAstRecursion(ast);
   let loopGuardCounter = 0;
 
   const { functions, body } = partitionAst(ast);
@@ -95,8 +99,9 @@ export function generateCpp(ast, options = {}) {
   // Forward declarations (prototypes) for functions
   for (const fn of functions) {
     const paramDecls = (fn.params || []).map(p => `int ${p}`).join(', ');
-    builder.addLine(0, `void ${fn.name}(${paramDecls});`);
-    prototypesBuilder.addLine(0, `void ${fn.name}(${paramDecls});`);
+    const retType = fn.returnsValue ? 'int' : 'void';
+    builder.addLine(0, `${retType} ${fn.name}(${paramDecls});`);
+    prototypesBuilder.addLine(0, `${retType} ${fn.name}(${paramDecls});`);
   }
   if (functions.length > 0) {
     builder.addBlank();
@@ -107,16 +112,17 @@ export function generateCpp(ast, options = {}) {
   for (const fn of functions) {
     const fnLocals = collectFunctionLocals(fn);
     const paramDecls = (fn.params || []).map(p => `int ${p}`).join(', ');
-    builder.addLine(0, `void ${fn.name}(${paramDecls}) {`, fn.nodeId, {
+    const retType = fn.returnsValue ? 'int' : 'void';
+    builder.addLine(0, `${retType} ${fn.name}(${paramDecls}) {`, fn.nodeId, {
       blockId: fn.blockId,
       type: 'fn_def',
       name: fn.name
     });
-    functionsBuilder.addLine(0, `void ${fn.name}(${paramDecls}) {`);
+    functionsBuilder.addLine(0, `${retType} ${fn.name}(${paramDecls}) {`);
 
     if (isRunnable) {
-      builder.addLine(1, `_cv_enter_fn("${fn.name}");`);
-      functionsBuilder.addLine(1, `_cv_enter_fn("${fn.name}");`);
+      builder.addLine(1, `_CvCallGuard _cv_guard("${fn.name}");`);
+      functionsBuilder.addLine(1, `_CvCallGuard _cv_guard("${fn.name}");`);
     }
 
     if (fnLocals.length > 0) {
@@ -135,9 +141,9 @@ export function generateCpp(ast, options = {}) {
     compileNodes(builder, fn.body || [], 1, 0);
     compileNodes(functionsBuilder, fn.body || [], 1, 0);
 
-    if (isRunnable) {
-      builder.addLine(1, `_cv_exit_fn();`);
-      functionsBuilder.addLine(1, `_cv_exit_fn();`);
+    if (isRunnable && fn.returnsValue && !endsWithUnconditionalReturn(fn.body)) {
+      builder.addLine(1, `return _cv_missing_return("${fn.name}");`);
+      functionsBuilder.addLine(1, `return _cv_missing_return("${fn.name}");`);
     }
 
     builder.addLine(0, '}', fn.nodeId, {
@@ -324,6 +330,22 @@ export function generateCpp(ast, options = {}) {
           blockId: node.blockId,
           type: 'if'
         });
+      } else if (node.type === 'return') {
+        hasReturn = true;
+        const hasValue = node.value !== undefined && node.value !== null;
+        if (hasValue) {
+          const valStr = formatOperand(node.value, 'cpp', options);
+          const expr = isRunnable ? `_cv_check_return(${valStr})` : valStr;
+          targetBuilder.addLine(depth, `return ${expr};`, node.nodeId, {
+            blockId: node.blockId,
+            type: 'return'
+          });
+        } else {
+          targetBuilder.addLine(depth, 'return;', node.nodeId, {
+            blockId: node.blockId,
+            type: 'return'
+          });
+        }
       } else if (node.type === 'break') {
         targetBuilder.addLine(depth, 'break;', node.nodeId, {
           blockId: node.blockId,
@@ -349,7 +371,23 @@ export function generateCpp(ast, options = {}) {
     explanations.push({
       id: 'functions',
       title: 'Routines and Functions in C++',
-      text: 'In C++, "void name(params)" defines a procedure. Calling the procedure passes arguments into local parameters.'
+      text: 'In C++, "void name(...)" defines a procedure and "int name(...)" defines a function returning an integer value.'
+    });
+  }
+
+  if (hasRecursion) {
+    explanations.push({
+      id: 'recursion',
+      title: 'C++ Recursion and Stack Frames',
+      text: 'Each recursive C++ call receives fresh pass-by-value parameters and stack locals, unwinding back in LIFO order as base cases return.'
+    });
+  }
+
+  if (hasReturn) {
+    explanations.push({
+      id: 'returns',
+      title: 'C++ Return Statements',
+      text: 'The "return" statement exits the current C++ function frame cleanly and delivers any returned integer to the caller expression.'
     });
   }
 

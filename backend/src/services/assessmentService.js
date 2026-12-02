@@ -19,6 +19,53 @@ const SORTING_FIXTURES = [
 ];
 
 export const LEVEL_ASSESSMENTS = {
+  60: {
+    type: 'recursion_sum',
+    inputVar: 'targetN',
+    outputVar: 'answer',
+    fixtures: [
+      { n: 0, expected: 0, desc: 'Base case n = 0' },
+      { n: -3, expected: 0, desc: 'Negative base case n = -3' },
+      { n: 1, expected: 1, desc: 'Small single-step n = 1' },
+      { n: 2, expected: 3, desc: 'Triangular sum n = 2' },
+      { n: 3, expected: 6, desc: 'Displayed sum n = 3' },
+      { n: 4, expected: 10, desc: 'Triangular sum n = 4' },
+      { n: 5, expected: 15, desc: 'Triangular sum n = 5' },
+      { n: 6, expected: 21, desc: 'Depth-bounded sum n = 6' }
+    ]
+  },
+  61: {
+    type: 'recursion_search',
+    arrayName: 'beacons',
+    targetVar: 'target',
+    foundVar: 'found',
+    fixtures: [
+      { array: [], target: 10, desc: 'Empty array base case ([])' },
+      { array: [42], target: 42, desc: 'Single-element array match' },
+      { array: [42], target: 9, desc: 'Single-element array miss' },
+      { array: [10, 20, 30, 40], target: 10, desc: 'Target at index 0' },
+      { array: [4, 9, -2, 15, 7], target: 7, desc: 'Target at final index' },
+      { array: [5, 8, 5, 8], target: 8, desc: 'First duplicate match required' },
+      { array: [-12, -5, 0, -5, 9], target: -5, desc: 'Negative value match' },
+      { array: [1, 2, 3, 4, 5, 6], target: 99, desc: 'Missing target reaches end cleanly' }
+    ]
+  },
+  62: {
+    type: 'recursion_count',
+    arrayName: 'signals',
+    targetVar: 'target',
+    outputVar: 'count',
+    fixtures: [
+      { array: [], target: 5, expected: 0, desc: 'Empty array count (0)' },
+      { array: [5], target: 5, expected: 1, desc: 'Single match ([5])' },
+      { array: [5], target: 9, expected: 0, desc: 'Single miss ([5])' },
+      { array: [1, 2, 3, 4], target: 9, expected: 0, desc: 'Zero matches' },
+      { array: [5, 5, 5, 5], target: 5, expected: 4, desc: 'All identical matches' },
+      { array: [3, -1, 5, 0, 5], target: 5, expected: 2, desc: 'Mixed array with duplicates' },
+      { array: [-3, 2, -3, -3, 0, 4], target: -3, expected: 3, desc: 'Negative target duplicates' },
+      { array: [8, 1, 8, 2, 8, 3, 8], target: 8, expected: 4, desc: '7-element array bounded count' }
+    ]
+  },
   53: {
     type: 'sort',
     sortKind: 'bubble',
@@ -125,17 +172,47 @@ export function runLevelAssessment(levelId, program) {
 
   for (const fixture of assessment.fixtures) {
     const initialVariablesOverride = {};
+    const initialArraysOverride = {};
+    let readOnlyVars = [];
+    let readOnlyArrays = [];
+    let allowZeroDepthAssessment = false;
+
     if (assessment.type === 'linear' || assessment.type === 'binary') {
       initialVariablesOverride[assessment.targetVar] = fixture.target;
       initialVariablesOverride[assessment.foundVar] = -1;
+      initialArraysOverride[assessment.arrayName] = [...fixture.array];
+      readOnlyVars = [assessment.targetVar];
+      readOnlyArrays = [assessment.arrayName];
+    } else if (assessment.type === 'recursion_sum') {
+      initialVariablesOverride[assessment.inputVar] = fixture.n;
+      initialVariablesOverride[assessment.outputVar] = 0;
+      readOnlyVars = [assessment.inputVar];
+      allowZeroDepthAssessment = fixture.n <= 0;
+    } else if (assessment.type === 'recursion_search') {
+      initialVariablesOverride[assessment.targetVar] = fixture.target;
+      initialVariablesOverride[assessment.foundVar] = -1;
+      initialArraysOverride[assessment.arrayName] = [...fixture.array];
+      readOnlyVars = [assessment.targetVar];
+      readOnlyArrays = [assessment.arrayName];
+      allowZeroDepthAssessment = fixture.array.length === 0 || fixture.array[0] === fixture.target;
+    } else if (assessment.type === 'recursion_count') {
+      initialVariablesOverride[assessment.targetVar] = fixture.target;
+      initialVariablesOverride[assessment.outputVar] = 0;
+      initialArraysOverride[assessment.arrayName] = [...fixture.array];
+      readOnlyVars = [assessment.targetVar];
+      readOnlyArrays = [assessment.arrayName];
+      allowZeroDepthAssessment = fixture.array.length <= 1;
     }
+
     if (assessment.type === 'binary') {
       initialVariablesOverride.low = 0;
       initialVariablesOverride.high = fixture.array.length - 1;
     }
     if (assessment.type === 'sort') {
+      initialArraysOverride[assessment.arrayName] = [...fixture.array];
+      readOnlyArrays = [assessment.arrayName];
       if (assessment.sortKind === 'bubble' || assessment.sortKind === 'bubble_early') {
-        initialVariablesOverride.pass = 0;
+        initialVariablesOverride.passNum = 0;
         if (assessment.sortKind === 'bubble_early') {
           initialVariablesOverride.swapped = 1;
         }
@@ -150,10 +227,11 @@ export function runLevelAssessment(levelId, program) {
       simOutcome = simulate(level, program, {
         isAssessmentCase: true,
         isTestCase: true,
-        initialArraysOverride: { [assessment.arrayName]: [...fixture.array] },
+        allowZeroDepthAssessment,
+        initialArraysOverride,
         initialVariablesOverride,
-        readOnlyVariables: [assessment.targetVar],
-        readOnlyArrays: [assessment.arrayName]
+        readOnlyVariables: readOnlyVars,
+        readOnlyArrays
       });
     } catch (err) {
       return {
@@ -171,6 +249,68 @@ export function runLevelAssessment(levelId, program) {
     }
 
     // 2. The required result
+    if (assessment.type === 'recursion_sum') {
+      const studentVal = simOutcome.state.variables?.[assessment.outputVar];
+      if (studentVal !== fixture.expected) {
+        return {
+          passed: false,
+          message: `Recursion evaluation failed on test case ("${fixture.desc}"): Expected ${assessment.outputVar} = ${fixture.expected}, but received ${studentVal}.`
+        };
+      }
+      if (fixture.n >= 2 && simOutcome.executedRecursiveCalls === 0) {
+        return {
+          passed: false,
+          message: `Recursion evaluation failed on test case ("${fixture.desc}"): Function did not recurse recursively for input ${fixture.n}.`
+        };
+      }
+      continue;
+    }
+
+    if (assessment.type === 'recursion_search' || assessment.type === 'recursion_count') {
+      const studentArr = simOutcome.state.arrays?.[assessment.arrayName];
+      if (
+        !Array.isArray(studentArr) ||
+        studentArr.length !== fixture.array.length ||
+        studentArr.some((v, idx) => v !== fixture.array[idx])
+      ) {
+        return {
+          passed: false,
+          message: `Recursion evaluation failed on test case ("${fixture.desc}"): Input array "${assessment.arrayName}" must remain unmodified.`
+        };
+      }
+      if (assessment.type === 'recursion_search') {
+        const expectedIdx = fixture.array.indexOf(fixture.target);
+        const studentFound = simOutcome.state.variables?.[assessment.foundVar] ?? -1;
+        if (studentFound !== expectedIdx) {
+          return {
+            passed: false,
+            message: `Recursion evaluation failed on test case ("${fixture.desc}"): Expected ${assessment.foundVar} = ${expectedIdx}, but received ${studentFound}.`
+          };
+        }
+        if (fixture.array.length >= 2 && fixture.array[0] !== fixture.target && simOutcome.executedRecursiveCalls === 0) {
+          return {
+            passed: false,
+            message: `Recursion evaluation failed on test case ("${fixture.desc}"): Function did not recurse to search remaining elements.`
+          };
+        }
+      } else {
+        const studentCount = simOutcome.state.variables?.[assessment.outputVar];
+        if (studentCount !== fixture.expected) {
+          return {
+            passed: false,
+            message: `Recursion evaluation failed on test case ("${fixture.desc}"): Expected ${assessment.outputVar} = ${fixture.expected}, but received ${studentCount}.`
+          };
+        }
+        if (fixture.array.length >= 2 && simOutcome.executedRecursiveCalls === 0) {
+          return {
+            passed: false,
+            message: `Recursion evaluation failed on test case ("${fixture.desc}"): Function must call itself recursively across elements.`
+          };
+        }
+      }
+      continue;
+    }
+
     if (assessment.type === 'sort') {
       const studentArr = simOutcome.state.arrays?.[assessment.arrayName];
       const expectedSorted = [...fixture.array].sort((a, b) => a - b);

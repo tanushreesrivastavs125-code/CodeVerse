@@ -183,12 +183,16 @@ export function BlocklyEditor({
         const changedBlock = ws.getBlockById(event.blockId);
         if (
           changedBlock &&
-          (changedBlock.type === 'cv_fn_def' || changedBlock.type === 'cv_fn_def_param')
+          (changedBlock.type === 'cv_fn_def' ||
+            changedBlock.type === 'cv_fn_def_param' ||
+            changedBlock.type === 'cv_fn_def_return')
         ) {
           const allBlocks = ws.getAllBlocks(false);
           for (const b of allBlocks) {
             if (
-              (b.type === 'cv_fn_call' || b.type === 'cv_fn_call_param') &&
+              (b.type === 'cv_fn_call' ||
+                b.type === 'cv_fn_call_param' ||
+                b.type === 'cv_fn_call_expr') &&
               b.getFieldValue('NAME') === event.oldValue
             ) {
               b.setFieldValue(event.newValue, 'NAME');
@@ -207,7 +211,11 @@ export function BlocklyEditor({
         // Check for disconnected blocks (excluding top-level routine definitions)
         const topBlocks = ws.getTopBlocks(false);
         const statementStacks = topBlocks.filter(
-          (b) => !b.outputConnection && b.type !== 'cv_fn_def' && b.type !== 'cv_fn_def_param'
+          (b) =>
+            !b.outputConnection &&
+            b.type !== 'cv_fn_def' &&
+            b.type !== 'cv_fn_def_param' &&
+            b.type !== 'cv_fn_def_return'
         );
         const looseSensors = topBlocks.filter((b) => b.outputConnection && !b.getParent());
 
@@ -346,6 +354,30 @@ export function BlocklyEditor({
     }
     return target.startLine;
   }, [highlightedNodeId, highlightedBlockId, generated, activeFrame]);
+
+  // Distinct active invocation + suspended waiting call-site lines (so shared recursive bodies never confuse callers)
+  const activeCallFrame = useMemo(() => {
+    const stack = activeFrame?.callStack || [];
+    if (stack.length === 0) return null;
+    if (activeFrame?.activeInvocationId) {
+      return stack.find((f) => f.id === activeFrame.activeInvocationId) || stack[stack.length - 1];
+    }
+    return stack[stack.length - 1];
+  }, [activeFrame]);
+
+  const waitingLineCallers = useMemo(() => {
+    const map = new Map();
+    const stack = activeFrame?.callStack || [];
+    const nodeLineMap = generated.nodeLineMap || {};
+    for (const f of stack) {
+      if (f.status === 'waiting' && f.waitNodeId && nodeLineMap[f.waitNodeId]) {
+        const ln = nodeLineMap[f.waitNodeId].startLine;
+        if (!map.has(ln)) map.set(ln, []);
+        map.get(ln).push(f);
+      }
+    }
+    return map;
+  }, [activeFrame, generated]);
 
   const activeMeta = LANGUAGE_METADATA[selectedLanguage] || LANGUAGE_METADATA.python;
 
@@ -653,6 +685,40 @@ export function BlocklyEditor({
               </div>
             )}
 
+            {/* Active Invocation Banner for Recursion Disambiguation */}
+            {(activeCallFrame || activeFrame?.fnReturn) && (
+              <div
+                data-testid="active-invocation-indicator"
+                style={{
+                  margin: '0.4rem 0.75rem 0 0.75rem',
+                  padding: '0.4rem 0.7rem',
+                  borderRadius: 'var(--radius-sm, 6px)',
+                  backgroundColor: activeFrame?.fnReturn
+                    ? 'rgba(16, 185, 129, 0.12)'
+                    : 'rgba(168, 85, 247, 0.14)',
+                  border: `1px solid ${activeFrame?.fnReturn ? 'rgba(16, 185, 129, 0.35)' : 'rgba(168, 85, 247, 0.35)'}`,
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.76rem',
+                  color: 'var(--text-primary)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '0.35rem'
+                }}
+              >
+                {activeCallFrame ? (
+                  <span>
+                    🔁 Active Invocation <strong>#{activeCallFrame.id || 1}</strong> (Depth {activeCallFrame.depth || activeFrame?.callStack?.length || 1}):{' '}
+                    <code>
+                      {activeCallFrame.name}({Object.entries(activeCallFrame.params || {}).map(([k, v]) => `${k}=${v}`).join(', ')})
+                    </code>
+                  </span>
+                ) : (
+                  <span>↩️ {activeFrame.fnReturn.explanation}</span>
+                )}
+              </div>
+            )}
+
             {/* Line-Numbered Code Area */}
             <div
               style={{
@@ -665,7 +731,10 @@ export function BlocklyEditor({
               }}
             >
               {generated.lines.map((line, lineIdx) => {
-                const isLineActive = activeLine === lineIdx + 1;
+                const lineNum = lineIdx + 1;
+                const isLineActive = activeLine === lineNum;
+                const waitingHere = waitingLineCallers.get(lineNum) || [];
+                const isWaitingLine = waitingHere.length > 0 && !isLineActive;
                 return (
                   <div
                     key={lineIdx}
@@ -676,9 +745,13 @@ export function BlocklyEditor({
                       minHeight: '1.45rem',
                       backgroundColor: isLineActive
                         ? 'rgba(56, 189, 248, 0.18)'
+                        : isWaitingLine
+                        ? 'rgba(245, 158, 11, 0.08)'
                         : 'transparent',
                       borderLeft: isLineActive
                         ? '3px solid var(--accent-cyan)'
+                        : isWaitingLine
+                        ? '3px dashed #f59e0b'
                         : '3px solid transparent'
                     }}
                   >
@@ -687,27 +760,56 @@ export function BlocklyEditor({
                       style={{
                         width: '2.5rem',
                         userSelect: 'none',
-                        color: isLineActive ? 'var(--accent-cyan)' : 'var(--text-muted)',
-                        opacity: isLineActive ? 1 : 0.45,
+                        color: isLineActive ? 'var(--accent-cyan)' : isWaitingLine ? '#fbbf24' : 'var(--text-muted)',
+                        opacity: isLineActive || isWaitingLine ? 1 : 0.45,
                         textAlign: 'right',
                         paddingRight: '1rem',
                         fontSize: '0.76rem',
-                        fontWeight: isLineActive ? 700 : 400
+                        fontWeight: isLineActive || isWaitingLine ? 700 : 400
                       }}
                     >
-                      {lineIdx + 1}
+                      {lineNum}
                     </span>
 
                     {/* Code Content */}
                     <span
                       style={{
-                        color: isLineActive ? 'var(--text-primary)' : 'var(--text-primary)',
+                        color: 'var(--text-primary)',
                         fontWeight: isLineActive ? 600 : 400,
                         whiteSpace: 'pre'
                       }}
                     >
                       {line}
                     </span>
+
+                    {isLineActive && activeCallFrame && (
+                      <span
+                        data-testid={`code-line-invocation-${lineNum}`}
+                        style={{
+                          marginLeft: 'auto',
+                          paddingLeft: '0.6rem',
+                          fontSize: '0.68rem',
+                          color: 'var(--accent-cyan)',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        ◀ #{activeCallFrame.id || 1} ({Object.values(activeCallFrame.params || {}).join(',')})
+                      </span>
+                    )}
+                    {isWaitingLine && (
+                      <span
+                        data-testid={`code-line-waiting-${lineNum}`}
+                        style={{
+                          marginLeft: 'auto',
+                          paddingLeft: '0.6rem',
+                          fontSize: '0.68rem',
+                          color: '#fbbf24',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        ⏸ {waitingHere.map((w) => `#${w.id}`).join(', ')} waiting
+                      </span>
+                    )}
                   </div>
                 );
               })}

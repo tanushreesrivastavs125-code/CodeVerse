@@ -47,8 +47,11 @@ export const DISTRICTS = [
   { id: 8, name: 'Procedural Matrix', sectors: [33, 34, 35, 36, 37, 38], focus: 'Named routines, parameters, arguments & procedural composition' },
   { id: 9, name: 'Memory Matrix', sectors: [39, 40, 41, 42, 43, 44], focus: 'Fixed-length integer arrays, zero-based indexing, element updates, traversal & array processing' },
   { id: 10, name: 'Search Matrix', sectors: [45, 46, 47, 48, 49, 50], focus: 'Linear search, early termination, sorted array properties, midpoint arithmetic, binary search bounds & search mastery' },
-  { id: 11, name: 'Sorting Matrix', sectors: [51, 52, 53, 54, 55, 56], focus: 'Adjacent swaps, single-pass bubbling, nested bubble sort, early-exit flags, selection sort & sorting mastery' }
+  { id: 11, name: 'Sorting Matrix', sectors: [51, 52, 53, 54, 55, 56], focus: 'Adjacent swaps, single-pass bubbling, nested bubble sort, early-exit flags, selection sort & sorting mastery' },
+  { id: 12, name: 'Recursion Core', sectors: [57, 58, 59, 60, 61, 62], focus: 'Base cases, bounded recursion, stack unwinding, numeric return values & recursive mastery' }
 ];
+
+export const FINAL_CORE_STAGE = 'E6';
 
 function generateAdvancedLevels() {
   const designs = [
@@ -810,6 +813,132 @@ export const levels = [
       sortingMode: 'mastery',
       initialArrays: { keys: [12, -5, 7, -5, 0, 9, 3] }
     }
+  ),
+
+  // District 12: Recursion Core (Levels 57–62 — Final Core-Concept Chapter)
+  createLevel(
+    57,
+    'Base Case Protocol',
+    'Recursion Core',
+    'Base Cases & Stopping Condition',
+    'Define a recursive routine "step_run" with parameter n that checks a base case FIRST: if n <= 0, return early to stop. Otherwise move forward and call step_run(n - 1). Call step_run(4) to reach the portal.',
+    'Every recursive function needs a base case that returns without recursing so the stack never overflows.',
+    ['#######', '#S...G#', '#######'],
+    0,
+    6,
+    {
+      difficulty: 57,
+      allowRecursion: true,
+      requireRecursion: true,
+      requireBaseCase: true,
+      recursionMode: 'base_case'
+    }
+  ),
+  createLevel(
+    58,
+    'Recursive Countdown',
+    'Recursion Core',
+    'Bounded Recursive Countdown',
+    'Write recursive routine "countdown(steps)" to harvest every shard! When steps <= 0, return early. Otherwise move forward, collect energy if detected, and recurse with countdown(steps - 1). Call countdown(6).',
+    'Each recursive call passes steps - 1 so every new stack frame moves one step closer to the base case steps <= 0.',
+    ['#########', '#S.C.C.G#', '#########'],
+    0,
+    9,
+    {
+      difficulty: 58,
+      allowRecursion: true,
+      requireRecursion: true,
+      requireBaseCase: true,
+      recursionMode: 'countdown'
+    }
+  ),
+  createLevel(
+    59,
+    'Down & Unwind',
+    'Recursion Core',
+    'Pre-Call Actions & Stack Unwinding',
+    'Observe work BEFORE and AFTER a recursive call! In "patrol(n)", at base case n <= 0 activate the terminal and turn around (right, right), then return. Otherwise move BEFORE calling patrol(n - 1), and move AFTER it returns during unwinding! Call patrol(3), then turn left and cross the bridge to G.',
+    'Commands before the recursive call run on the way down; commands after it wait on the call stack and resume during unwinding.',
+    ['#######', '#S..T##', '#B#####', '#G#####', '#######'],
+    0,
+    14,
+    {
+      difficulty: 59,
+      allowRecursion: true,
+      requireRecursion: true,
+      requireBaseCase: true,
+      requireUnwindAction: true,
+      recursionMode: 'unwind'
+    }
+  ),
+  createLevel(
+    60,
+    'Return Signal',
+    'Recursion Core',
+    'Recursive Numeric Return Values',
+    'Define a returning recursive function "sum_to(n)" that returns 0 when n <= 0, or returns n + sum_to(n - 1)! Store answer = sum_to(targetN), then collect the shard and fly to the extraction portal.',
+    'Returning functions send integer values back to suspended callers so nested additions like n + sum_to(n - 1) combine on unwind.',
+    ['###########', '#S....C..G#', '###########'],
+    0,
+    10,
+    {
+      difficulty: 60,
+      allowRecursion: true,
+      allowFunctionReturns: true,
+      requireRecursion: true,
+      requireBaseCase: true,
+      requireReturnValue: true,
+      recursionMode: 'return_value',
+      initialVariables: { targetN: 3, answer: 0 }
+    }
+  ),
+  createLevel(
+    61,
+    'Recursive Array Scan',
+    'Recursion Core',
+    'Recursive Array Traversal',
+    'Search array "beacons" [4, 9, -2, 15, 7] without loops using recursive function "scan(i)"! Base cases: if i >= length of beacons return -1; if beacons[i] == target return i; otherwise return scan(i + 1). Store found = scan(0), activate the bridge, collect energy, and reach G.',
+    'Check index bounds first as your base case before reading beacons[i], then recurse on index i + 1.',
+    ['##########', '#STBB.C.G#', '##########'],
+    0,
+    12,
+    {
+      difficulty: 61,
+      allowRecursion: true,
+      allowFunctionReturns: true,
+      requireRecursion: true,
+      requireBaseCase: true,
+      requireReturnValue: true,
+      requireArray: true,
+      recursionMode: 'array_search',
+      initialArrays: { beacons: [4, 9, -2, 15, 7] },
+      initialVariables: { target: 15, found: -1 }
+    }
+  ),
+  createLevel(
+    62,
+    'Recursion Mastery Climax',
+    'Recursion Core',
+    'Independent Recursion Challenge',
+    'Final Core Challenge: Write a recursive returning function "count_matches(i)" to count how many times "target" appears in "signals" [3, -1, 5, 0, 5] and store count = count_matches(0)! Then deploy the bridge, leap the hazard, collect energy, destroy the 3-HP guardian, and extract at G.',
+    'Combine recursive base cases, array indexing, return values, local frame isolation, and full tactical drone control.',
+    ['################', '#STBB.H.C..X.G##', '################'],
+    0,
+    16,
+    {
+      bossHealth: 3,
+      difficulty: 62,
+      allowRecursion: true,
+      allowFunctionReturns: true,
+      requireRecursion: true,
+      requireBaseCase: true,
+      requireReturnValue: true,
+      requireArray: true,
+      requireRecursionMastery: true,
+      recursionMode: 'mastery',
+      initialArrays: { signals: [3, -1, 5, 0, 5] },
+      initialVariables: { target: 5, count: 0 }
+    }
   )
 ];
 
@@ -837,6 +966,7 @@ export const VALID_COMMANDS = new Set([
   'break',
   'fn_def',
   'fn_call',
+  'return',
   'array_init',
   'array_set',
   'array_swap'
@@ -865,6 +995,9 @@ export const MAX_ARRAY_LENGTH = 10;
 export const MAX_FUNCTIONS = 5;
 export const MAX_PARAMS_PER_FUNCTION = 3;
 export const MAX_CALL_DEPTH = 8;
+export const MAX_TOTAL_CALLS = 60;
+export const MAX_EXPRESSION_DEPTH = 8;
+export const MAX_TRACE_FRAMES = 600;
 export const IDENTIFIER_REGEX = /^[a-zA-Z][a-zA-Z0-9_]{0,23}$/;
 
 export const RESERVED_IDENTIFIERS = new Set([
@@ -929,7 +1062,10 @@ export function isValidIdentifier(name) {
   return getIdentifierError(name) === null;
 }
 
-function validateOperand(operand) {
+function validateOperand(operand, exprDepth = 0, ctx = null) {
+  if (exprDepth > MAX_EXPRESSION_DEPTH) {
+    throw new Error(`Expression nesting exceeds the limit of ${MAX_EXPRESSION_DEPTH} levels.`);
+  }
   if (typeof operand === 'number') {
     if (!Number.isInteger(operand) || operand < -10000 || operand > 10000) {
       throw new Error('Numeric values must be integers between -10,000 and 10,000.');
@@ -948,11 +1084,40 @@ function validateOperand(operand) {
       if (err) throw new Error(err);
       return;
     }
+    if (operand.type === 'fn_call') {
+      const fnName = operand.name;
+      const err = getIdentifierError(fnName);
+      if (err) throw new Error(err);
+      if (ctx?.definedFunctions) {
+        if (!ctx.definedFunctions.has(fnName)) {
+          throw new Error(`Undefined function "${fnName}". Define the function before calling it.`);
+        }
+        const fnDef = ctx.definedFunctions.get(fnName);
+        if (!fnDef.returnsValue) {
+          throw new Error(`Procedure "${fnName}" does not return a value and cannot be used inside an expression.`);
+        }
+        const args = operand.args || [];
+        if (!Array.isArray(args)) {
+          throw new Error(`Arguments for function "${fnName}" must be a list.`);
+        }
+        if (args.length !== fnDef.params.length) {
+          throw new Error(`Function "${fnName}" expects ${fnDef.params.length} argument(s), but received ${args.length}.`);
+        }
+        for (const arg of args) {
+          validateOperand(arg, exprDepth + 1, ctx);
+        }
+      } else if (Array.isArray(operand.args)) {
+        for (const arg of operand.args) {
+          validateOperand(arg, exprDepth + 1, ctx);
+        }
+      }
+      return;
+    }
     if (operand.type === 'array_get') {
       const arrName = operand.name || operand.array;
       const err = getIdentifierError(arrName);
       if (err) throw new Error(err);
-      validateOperand(operand.index !== undefined ? operand.index : 0);
+      validateOperand(operand.index !== undefined ? operand.index : 0, exprDepth + 1, ctx);
       return;
     }
     if (operand.type === 'array_length') {
@@ -966,13 +1131,13 @@ function validateOperand(operand) {
       if (!validOps.has(operand.op)) {
         throw new Error(`Unsupported arithmetic operator: "${operand.op}". Valid operators are +, -, *, /.`);
       }
-      validateOperand(operand.left);
-      validateOperand(operand.right);
+      validateOperand(operand.left, exprDepth + 1, ctx);
+      validateOperand(operand.right, exprDepth + 1, ctx);
       return;
     }
     if (operand.type === 'midpoint') {
-      validateOperand(operand.low);
-      validateOperand(operand.high);
+      validateOperand(operand.low, exprDepth + 1, ctx);
+      validateOperand(operand.high, exprDepth + 1, ctx);
       return;
     }
     if (operand.type === 'literal') {
@@ -985,7 +1150,7 @@ function validateOperand(operand) {
   throw new Error(`Invalid operand in program: ${JSON.stringify(operand)}`);
 }
 
-function validateCondition(cond, nodeSensor) {
+function validateCondition(cond, nodeSensor, ctx = null) {
   if (nodeSensor) {
     if (!VALID_SENSORS.has(nodeSensor)) {
       throw new Error(`Unknown sensor: ${nodeSensor}`);
@@ -1009,8 +1174,8 @@ function validateCondition(cond, nodeSensor) {
       if (!VALID_COMPARISONS.has(cond.op)) {
         throw new Error(`Unsupported comparison operator: "${cond.op}".`);
       }
-      validateOperand(cond.left);
-      validateOperand(cond.right);
+      validateOperand(cond.left, 0, ctx);
+      validateOperand(cond.right, 0, ctx);
       return;
     }
   }
@@ -1022,9 +1187,14 @@ function validateCondition(cond, nodeSensor) {
  * Rejects malformed values, unbound repetitions, undefined variables, and unknown commands.
  *
  * @param {Array} program
- * @param {number} [maxDepth=8]
+ * @param {number | object} [optionsOrMaxDepth=8]
  */
-export function validateProgram(program, maxDepth = 8) {
+export function validateProgram(program, optionsOrMaxDepth = 8) {
+  const opts = typeof optionsOrMaxDepth === 'number'
+    ? { maxDepth: optionsOrMaxDepth }
+    : (optionsOrMaxDepth || {});
+  const maxDepth = opts.maxDepth ?? 8;
+  const allowRecursion = Boolean(opts.allowRecursion);
   if (!Array.isArray(program)) {
     throw new Error('Program must be a list of commands.');
   }
@@ -1044,6 +1214,7 @@ export function validateProgram(program, maxDepth = 8) {
   const declaredVars = new Set();
   const declaredArrays = new Set();
   const definedFunctions = new Map();
+  const validationCtx = { definedFunctions };
 
   // First pass: collect and validate program-level function definitions
   for (const node of program) {
@@ -1073,9 +1244,11 @@ export function validateProgram(program, maxDepth = 8) {
         seenParams.add(p);
       }
 
+      const returnsValue = Boolean(node.returnsValue || node.returnType === 'int');
       definedFunctions.set(fnName, {
         name: fnName,
         params,
+        returnsValue,
         body: node.body || []
       });
     }
@@ -1085,54 +1258,83 @@ export function validateProgram(program, maxDepth = 8) {
     throw new Error(`Program exceeds the limit of ${MAX_FUNCTIONS} function definitions.`);
   }
 
-  // Check call graph for direct or indirect recursion
-  const callGraph = new Map();
-  for (const [name, fn] of definedFunctions) {
-    const callees = new Set();
-    const findCalls = (nodes) => {
-      if (!Array.isArray(nodes)) return;
-      for (const n of nodes) {
-        if (!n || typeof n !== 'object') continue;
-        if (n.type === 'fn_call') {
-          callees.add(n.name);
-        }
-        if (Array.isArray(n.body)) findCalls(n.body);
-        if (Array.isArray(n.elseBody)) findCalls(n.elseBody);
-      }
-    };
-    findCalls(fn.body);
-    callGraph.set(name, callees);
-  }
-
-  // Check cycles in call graph
-  for (const [name] of definedFunctions) {
-    const visited = new Set();
-    const stack = new Set();
-
-    const hasCycle = (curr) => {
-      visited.add(curr);
-      stack.add(curr);
-      const targets = callGraph.get(curr) || new Set();
-      for (const target of targets) {
-        if (stack.has(target)) {
-          return target;
-        }
-        if (!visited.has(target)) {
-          const cycleTarget = hasCycle(target);
-          if (cycleTarget) return cycleTarget;
+  // Check call graph for direct or indirect recursion (unless explicitly enabled on Stage E6 levels)
+  if (!allowRecursion) {
+    const callGraph = new Map();
+    const collectOperandCalls = (op, callees) => {
+      if (!op || typeof op !== 'object') return;
+      if (op.type === 'fn_call') {
+        callees.add(op.name);
+        if (Array.isArray(op.args)) {
+          for (const a of op.args) collectOperandCalls(a, callees);
         }
       }
-      stack.delete(curr);
-      return null;
+      if (op.index) collectOperandCalls(op.index, callees);
+      if (op.value) collectOperandCalls(op.value, callees);
+      if (op.left) collectOperandCalls(op.left, callees);
+      if (op.right) collectOperandCalls(op.right, callees);
+      if (op.low) collectOperandCalls(op.low, callees);
+      if (op.high) collectOperandCalls(op.high, callees);
     };
 
-    const cycleFn = hasCycle(name);
-    if (cycleFn) {
-      throw new Error(`Recursion is not permitted in this stage. Function "${cycleFn}" cannot call itself directly or indirectly.`);
+    for (const [name, fn] of definedFunctions) {
+      const callees = new Set();
+      const findCalls = (nodes) => {
+        if (!Array.isArray(nodes)) return;
+        for (const n of nodes) {
+          if (!n || typeof n !== 'object') continue;
+          if (n.type === 'fn_call') {
+            callees.add(n.name);
+            if (Array.isArray(n.args)) {
+              for (const a of n.args) collectOperandCalls(a, callees);
+            }
+          }
+          if (n.value) collectOperandCalls(n.value, callees);
+          if (n.index) collectOperandCalls(n.index, callees);
+          if (n.indexA) collectOperandCalls(n.indexA, callees);
+          if (n.indexB) collectOperandCalls(n.indexB, callees);
+          if (n.condition && typeof n.condition === 'object') {
+            collectOperandCalls(n.condition.left, callees);
+            collectOperandCalls(n.condition.right, callees);
+          }
+          if (Array.isArray(n.body)) findCalls(n.body);
+          if (Array.isArray(n.elseBody)) findCalls(n.elseBody);
+        }
+      };
+      findCalls(fn.body);
+      callGraph.set(name, callees);
+    }
+
+    // Check cycles in call graph
+    for (const [name] of definedFunctions) {
+      const visited = new Set();
+      const stack = new Set();
+
+      const hasCycle = (curr) => {
+        visited.add(curr);
+        stack.add(curr);
+        const targets = callGraph.get(curr) || new Set();
+        for (const target of targets) {
+          if (stack.has(target)) {
+            return target;
+          }
+          if (!visited.has(target)) {
+            const cycleTarget = hasCycle(target);
+            if (cycleTarget) return cycleTarget;
+          }
+        }
+        stack.delete(curr);
+        return null;
+      };
+
+      const cycleFn = hasCycle(name);
+      if (cycleFn) {
+        throw new Error(`Recursion is not permitted in this stage. Function "${cycleFn}" cannot call itself directly or indirectly.`);
+      }
     }
   }
 
-  function traverse(nodes, depth, inLoop = false) {
+  function traverse(nodes, depth, inLoop = false, currentFn = null) {
     if (depth > maxDepth) {
       throw new Error(`Program nesting is limited to ${maxDepth}.`);
     }
@@ -1159,7 +1361,22 @@ export function validateProgram(program, maxDepth = 8) {
         if (!Array.isArray(node.body)) {
           throw new Error(`Function "${node.name}" body must be a list of commands.`);
         }
-        traverse(node.body, depth + 1, false);
+        const fnMeta = definedFunctions.get(node.name);
+        traverse(node.body, depth + 1, false, fnMeta);
+      } else if (node.type === 'return') {
+        if (!currentFn) {
+          throw new Error('The return statement can only be used inside a function or routine.');
+        }
+        const hasValue = node.value !== undefined && node.value !== null;
+        if (currentFn.returnsValue && !hasValue) {
+          throw new Error(`Function "${currentFn.name}" must return an integer value.`);
+        }
+        if (!currentFn.returnsValue && hasValue) {
+          throw new Error(`Procedure "${currentFn.name}" does not return a value. Omit the return value or define a returning function.`);
+        }
+        if (hasValue) {
+          validateOperand(node.value, 0, validationCtx);
+        }
       } else if (node.type === 'break') {
         if (!inLoop) {
           throw new Error('The break command can only be used inside a loop (repeat or while).');
@@ -1172,6 +1389,9 @@ export function validateProgram(program, maxDepth = 8) {
           throw new Error(`Undefined function "${fnName}". Define the function before calling it.`);
         }
         const fnDef = definedFunctions.get(fnName);
+        if (fnDef.returnsValue) {
+          throw new Error(`Function "${fnName}" returns an integer value and must be used inside a variable assignment, condition, arithmetic expression, or return statement.`);
+        }
         const args = node.args || [];
         if (!Array.isArray(args)) {
           throw new Error(`Arguments for function "${fnName}" must be a list.`);
@@ -1180,7 +1400,7 @@ export function validateProgram(program, maxDepth = 8) {
           throw new Error(`Function "${fnName}" expects ${fnDef.params.length} argument(s), but received ${args.length}.`);
         }
         for (const arg of args) {
-          validateOperand(arg);
+          validateOperand(arg, 0, validationCtx);
         }
       } else if (node.type === 'var_set') {
         const varName = node.var || node.variable;
@@ -1193,7 +1413,7 @@ export function validateProgram(program, maxDepth = 8) {
         if (declaredVars.size > MAX_VARIABLES) {
           throw new Error(`Program exceeds the limit of ${MAX_VARIABLES} variables.`);
         }
-        validateOperand(node.value !== undefined ? node.value : 0);
+        validateOperand(node.value !== undefined ? node.value : 0, 0, validationCtx);
       } else if (node.type === 'var_change') {
         const varName = node.var || node.variable;
         const err = getIdentifierError(varName);
@@ -1232,7 +1452,7 @@ export function validateProgram(program, maxDepth = 8) {
           throw new Error(`Array "${arrName}" exceeds the maximum length of ${MAX_ARRAY_LENGTH} elements.`);
         }
         for (const v of vals) {
-          validateOperand(v);
+          validateOperand(v, 0, validationCtx);
         }
       } else if (node.type === 'array_set') {
         const arrName = node.name || node.array;
@@ -1245,8 +1465,8 @@ export function validateProgram(program, maxDepth = 8) {
         if (declaredArrays.size > MAX_ARRAYS) {
           throw new Error(`Program exceeds the limit of ${MAX_ARRAYS} arrays.`);
         }
-        validateOperand(node.index !== undefined ? node.index : 0);
-        validateOperand(node.value !== undefined ? node.value : 0);
+        validateOperand(node.index !== undefined ? node.index : 0, 0, validationCtx);
+        validateOperand(node.value !== undefined ? node.value : 0, 0, validationCtx);
       } else if (node.type === 'array_swap') {
         const arrName = node.name || node.array;
         const err = getIdentifierError(arrName);
@@ -1258,8 +1478,8 @@ export function validateProgram(program, maxDepth = 8) {
         if (declaredArrays.size > MAX_ARRAYS) {
           throw new Error(`Program exceeds the limit of ${MAX_ARRAYS} arrays.`);
         }
-        validateOperand(node.indexA !== undefined ? node.indexA : 0);
-        validateOperand(node.indexB !== undefined ? node.indexB : 0);
+        validateOperand(node.indexA !== undefined ? node.indexA : 0, 0, validationCtx);
+        validateOperand(node.indexB !== undefined ? node.indexB : 0, 0, validationCtx);
       } else if (node.type === 'repeat') {
         if (!Number.isInteger(node.count) || node.count < 1 || node.count > 30) {
           throw new Error('Repeat count must be between 1 and 30.');
@@ -1267,9 +1487,9 @@ export function validateProgram(program, maxDepth = 8) {
         if (!Array.isArray(node.body)) {
           throw new Error('Repeat block must contain a body array of commands.');
         }
-        traverse(node.body, depth + 1, true);
+        traverse(node.body, depth + 1, true, currentFn);
       } else if (node.type === 'while') {
-        validateCondition(node.condition, node.sensor);
+        validateCondition(node.condition, node.sensor, validationCtx);
         if (node.condition && typeof node.condition === 'object' && node.condition.type === 'compare') {
           if (typeof node.condition.left === 'string') declaredVars.add(node.condition.left);
           else if (node.condition.left && (node.condition.left.var || node.condition.left.variable)) declaredVars.add(node.condition.left.var || node.condition.left.variable);
@@ -1283,10 +1503,10 @@ export function validateProgram(program, maxDepth = 8) {
           throw new Error('While block must contain a body array of commands.');
         }
         if (node.body.length > 0) {
-          traverse(node.body, depth + 1, true);
+          traverse(node.body, depth + 1, true, currentFn);
         }
       } else if (node.type === 'if') {
-        validateCondition(node.condition, node.sensor);
+        validateCondition(node.condition, node.sensor, validationCtx);
         if (node.condition && typeof node.condition === 'object' && node.condition.type === 'compare') {
           if (typeof node.condition.left === 'string') declaredVars.add(node.condition.left);
           else if (node.condition.left && (node.condition.left.var || node.condition.left.variable)) declaredVars.add(node.condition.left.var || node.condition.left.variable);
@@ -1299,12 +1519,12 @@ export function validateProgram(program, maxDepth = 8) {
         if (!Array.isArray(node.body)) {
           throw new Error('If block must contain a body array of commands.');
         }
-        traverse(node.body, depth + 1, inLoop);
+        traverse(node.body, depth + 1, inLoop, currentFn);
         if (node.elseBody !== undefined) {
           if (!Array.isArray(node.elseBody)) {
             throw new Error('Else body must be an array of commands.');
           }
-          traverse(node.elseBody, depth + 1, inLoop);
+          traverse(node.elseBody, depth + 1, inLoop, currentFn);
         }
       }
     }
@@ -1375,7 +1595,10 @@ export function initialState(level) {
  * @returns {object} Simulation outcome with frames, final state, and stars
  */
 export function simulate(level, program, options = {}) {
-  validateProgram(program);
+  validateProgram(program, {
+    allowRecursion: Boolean(level?.allowRecursion),
+    allowFunctionReturns: Boolean(level?.allowFunctionReturns)
+  });
 
   // Collect program-level function definitions before execution
   const functionsMap = new Map();
@@ -1384,6 +1607,7 @@ export function simulate(level, program, options = {}) {
       functionsMap.set(node.name, {
         name: node.name,
         params: node.params || [],
+        returnsValue: Boolean(node.returnsValue || node.returnType === 'int'),
         body: node.body || []
       });
     }
@@ -1428,6 +1652,13 @@ export function simulate(level, program, options = {}) {
   let executedArrayTraversals = 0;
   let executedBreaks = 0;
   let executedComparisons = 0;
+  let executedRecursiveCalls = 0;
+  let maxExecutedCallDepth = 0;
+  let executedActionsAfterRecursiveCall = 0;
+  let executedValueReturns = 0;
+  let executedBaseCaseReturns = 0;
+  let nextInvocationId = 0;
+  let traceTruncated = false;
   const arrayLoopAccesses = new Map();
   const executedFunctions = new Set();
   const executedArgValues = new Set();
@@ -1438,12 +1669,29 @@ export function simulate(level, program, options = {}) {
 
   const getCallStackSnapshot = () =>
     callStack.map(f => ({
+      id: f.id,
       name: f.name,
+      depth: f.depth,
+      status: f.status,
       caller: f.caller,
+      callerId: f.callerId,
       params: { ...f.params },
       locals: { ...f.locals },
-      returnNodeId: f.returnNodeId
+      returnNodeId: f.returnNodeId,
+      returnsValue: f.returnsValue,
+      waitMessage: f.waitMessage || null,
+      waitNodeId: f.waitNodeId || null,
+      baseCaseCheck: f.baseCaseCheck ? { ...f.baseCaseCheck } : null
     }));
+
+  const markUnwindWork = () => {
+    if (callStack.length > 0) {
+      const top = callStack[callStack.length - 1];
+      if (top.didRecurse) {
+        executedActionsAfterRecursiveCall++;
+      }
+    }
+  };
 
   const frames = [{
     ...state,
@@ -1452,6 +1700,7 @@ export function simulate(level, program, options = {}) {
     arrays: cloneArrays(state.arrays),
     callStack: [],
     activeRoutine: null,
+    activeInvocationId: null,
     comparisons: 0,
     swaps: 0,
     searchBounds: (state.variables.low !== undefined && state.variables.high !== undefined)
@@ -1477,11 +1726,13 @@ export function simulate(level, program, options = {}) {
       swaps: executedSwaps,
       steps: isCondition ? state.steps : state.steps + 1
     };
-    frames.push({
+    const topFrame = callStack.length > 0 ? callStack[callStack.length - 1] : null;
+    const frameEntry = {
       ...state,
       ...meta,
       callStack: getCallStackSnapshot(),
-      activeRoutine: callStack.length > 0 ? callStack[callStack.length - 1].name : null,
+      activeRoutine: meta.activeRoutine !== undefined ? meta.activeRoutine : (topFrame ? topFrame.name : null),
+      activeInvocationId: meta.activeInvocationId !== undefined ? meta.activeInvocationId : (topFrame ? topFrame.id : null),
       variables: { ...state.variables },
       arrays: cloneArrays(state.arrays),
       arrayRead: state.lastArrayRead ? { ...state.lastArrayRead } : null,
@@ -1496,7 +1747,19 @@ export function simulate(level, program, options = {}) {
             mid: state.variables.mid
           }
         : null
-    });
+    };
+    if (frames.length < MAX_TRACE_FRAMES) {
+      frames.push(frameEntry);
+    } else if (event === 'stack_limit' || event === 'crash' || event === 'loop_limit') {
+      frames[MAX_TRACE_FRAMES - 1] = frameEntry;
+    } else if (!traceTruncated) {
+      traceTruncated = true;
+      frames.push({
+        ...frameEntry,
+        event: 'trace_truncated',
+        message: `Execution trace preview capped at ${MAX_TRACE_FRAMES} frames while execution continues.`
+      });
+    }
   };
 
   const ahead = (distance = 1) => {
@@ -1545,6 +1808,8 @@ export function simulate(level, program, options = {}) {
     } else if (operand && typeof operand === 'object') {
       if (operand.type === 'var_get') {
         vName = operand.var || operand.variable;
+      } else if (operand.type === 'fn_call') {
+        return executeFunctionCall(operand, currentLoopDepth, true);
       } else if (operand.type === 'array_length') {
         const arrName = operand.name || operand.array;
         if (!(arrName in state.arrays)) {
@@ -1711,6 +1976,13 @@ export function simulate(level, program, options = {}) {
           leftCell,
           rightCell
         };
+        if (callStack.length > 0) {
+          callStack[callStack.length - 1].baseCaseCheck = {
+            text: `${leftLabel} ${cond.op} ${rightLabel}`,
+            evaluated: text,
+            outcome
+          };
+        }
         return {
           outcome,
           text,
@@ -1733,18 +2005,218 @@ export function simulate(level, program, options = {}) {
     throw new Error('Condition must be a sensor query or comparison.');
   }
 
+  function executeFunctionCall(node, loopDepth = 0, asExpression = false) {
+    executedFunctionCalls++;
+    executedFunctions.add(node.name);
+    if (loopDepth > 0 || callStack.length > 0) {
+      executedInsideLoopOrCond = true;
+    }
+
+    const fnDef = functionsMap.get(node.name);
+    if (!fnDef) {
+      throw new Error(`Undefined function "${node.name}". Define the function before calling it.`);
+    }
+
+    if (asExpression && !fnDef.returnsValue) {
+      throw new Error(`Procedure "${node.name}" does not return a value and cannot be used inside an expression.`);
+    }
+    if (!asExpression && fnDef.returnsValue) {
+      throw new Error(`Function "${node.name}" returns an integer value and must be used inside an expression or assignment.`);
+    }
+
+    const expectedParams = fnDef.params || [];
+    const passedArgs = node.args || [];
+    if (passedArgs.length !== expectedParams.length) {
+      throw new Error(`Function "${node.name}" expects ${expectedParams.length} argument(s), but received ${passedArgs.length}.`);
+    }
+
+    if (!level?.allowRecursion && callStack.some(f => f.name === node.name)) {
+      throw new Error(`Recursion is not permitted in this stage. Function "${node.name}" cannot call itself directly or indirectly.`);
+    }
+
+    if (callStack.length >= MAX_CALL_DEPTH) {
+      const limitErr = new Error(`Missing or unreachable base case: call stack depth limit exceeded (maximum ${MAX_CALL_DEPTH} frames).`);
+      limitErr.isStackLimit = true;
+      limitErr.nodeId = node.nodeId || null;
+      limitErr.blockId = node.blockId || null;
+      throw limitErr;
+    }
+
+    if (executedFunctionCalls > MAX_TOTAL_CALLS) {
+      const totalErr = new Error(`Missing or unreachable base case: maximum total function calls (${MAX_TOTAL_CALLS}) exceeded.`);
+      totalErr.isStackLimit = true;
+      totalErr.nodeId = node.nodeId || null;
+      totalErr.blockId = node.blockId || null;
+      throw totalErr;
+    }
+
+    // Arguments evaluated left-to-right in caller scope (pass-by-value)
+    const evaluatedArgs = passedArgs.map(arg => resolveOperand(arg, loopDepth));
+    if (evaluatedArgs.length > 0) {
+      hasParameterizedCall = true;
+      for (const v of evaluatedArgs) executedArgValues.add(v);
+    }
+
+    const callerFrame = callStack.length > 0 ? callStack[callStack.length - 1] : null;
+    const callerName = callerFrame ? callerFrame.name : 'main';
+    const isRecursiveEntry = callStack.some(f => f.name === node.name);
+    if (isRecursiveEntry) {
+      executedRecursiveCalls++;
+    }
+
+    if (callerFrame) {
+      callerFrame.status = 'waiting';
+      callerFrame.waitMessage = 'This call waits here while the smaller problem is solved.';
+      callerFrame.waitNodeId = node.nodeId || null;
+      if (isRecursiveEntry || callerFrame.name === node.name) {
+        callerFrame.didRecurse = true;
+      }
+    }
+
+    const invocationId = ++nextInvocationId;
+    const newFrame = {
+      id: invocationId,
+      name: node.name,
+      depth: callStack.length + 1,
+      status: 'active',
+      params: Object.create(null),
+      locals: Object.create(null),
+      caller: callerName,
+      callerId: callerFrame ? callerFrame.id : null,
+      returnNodeId: node.nodeId || null,
+      returnsValue: Boolean(fnDef.returnsValue),
+      waitMessage: null,
+      waitNodeId: null,
+      baseCaseCheck: null,
+      didRecurse: false
+    };
+
+    for (let i = 0; i < expectedParams.length; i++) {
+      const pName = expectedParams[i];
+      newFrame.params[pName] = evaluatedArgs[i];
+      newFrame.locals[pName] = evaluatedArgs[i];
+    }
+
+    callStack.push(newFrame);
+    if (callStack.length > maxExecutedCallDepth) {
+      maxExecutedCallDepth = callStack.length;
+    }
+
+    const argsSummary = evaluatedArgs.join(', ');
+    const callMeta = {
+      callStack: getCallStackSnapshot(),
+      activeRoutine: node.name,
+      activeInvocationId: invocationId,
+      fnCall: {
+        id: invocationId,
+        name: node.name,
+        args: evaluatedArgs,
+        caller: callerName,
+        callerId: callerFrame ? callerFrame.id : null,
+        depth: newFrame.depth,
+        isRecursive: isRecursiveEntry,
+        waitMessage: isRecursiveEntry ? 'This call waits here while the smaller problem is solved.' : null,
+        explanation: isRecursiveEntry
+          ? `Recursive call #${invocationId} ${node.name}(${argsSummary}) pushed at depth ${newFrame.depth}. Caller ${callerName} waits here while the smaller problem is solved.`
+          : `"${node.name}" runs these instructions whenever you call it.`
+      }
+    };
+    if (node.nodeId) callMeta.nodeId = node.nodeId;
+    if (node.blockId) callMeta.blockId = node.blockId;
+
+    snapshot('fn_call', `Calling ${fnDef.returnsValue ? 'function' : 'routine'} "${node.name}"(${argsSummary}).`, true, callMeta);
+
+    let bodyResult = null;
+    if (Array.isArray(fnDef.body) && fnDef.body.length > 0) {
+      // Reset structural block nesting depth per frame; callStack depth enforces bounded recursion
+      bodyResult = run(fnDef.body, 0, 0);
+    }
+
+    const hasReturnedValue = Boolean(bodyResult && bodyResult.__cvReturn && bodyResult.hasValue);
+    const returnValue = hasReturnedValue ? bodyResult.value : undefined;
+    if (fnDef.returnsValue && !stopped && !hasReturnedValue) {
+      throw new Error(`Function "${node.name}" finished without returning an integer value.`);
+    }
+
+    const wasBaseCase = !newFrame.didRecurse;
+    if (bodyResult && bodyResult.__cvReturn && wasBaseCase) {
+      executedBaseCaseReturns++;
+    }
+
+    callStack.pop();
+    if (callerFrame) {
+      callerFrame.status = 'active';
+      callerFrame.waitMessage = null;
+      callerFrame.waitNodeId = null;
+    }
+
+    const returnMeta = {
+      callStack: getCallStackSnapshot(),
+      activeRoutine: callStack.length > 0 ? callStack[callStack.length - 1].name : null,
+      activeInvocationId: callStack.length > 0 ? callStack[callStack.length - 1].id : null,
+      fnReturn: {
+        id: invocationId,
+        name: node.name,
+        args: evaluatedArgs,
+        caller: callerName,
+        callerId: callerFrame ? callerFrame.id : null,
+        returnsValue: Boolean(fnDef.returnsValue),
+        hasValue: hasReturnedValue,
+        value: returnValue,
+        isBaseCase: wasBaseCase,
+        explanation: hasReturnedValue
+          ? `${node.name}(${argsSummary}) returned ${returnValue} — unwinding frame #${invocationId} back to ${callerName}.`
+          : `${node.name}(${argsSummary}) finished — unwinding frame #${invocationId} back to ${callerName}.`
+      }
+    };
+    if (node.nodeId) returnMeta.nodeId = node.nodeId;
+    if (node.blockId) returnMeta.blockId = node.blockId;
+
+    snapshot(
+      'fn_return',
+      returnMeta.fnReturn.explanation,
+      true,
+      returnMeta
+    );
+    return returnValue ?? 0;
+  }
+
   function run(nodes, depth = 0, loopDepth = 0) {
     if (depth > 8) throw new Error('Program nesting is limited to 8.');
 
     for (const node of nodes) {
       if (stopped) return;
       state.lastArrayRead = null;
-  state.lastComparison = null;
+      state.lastComparison = null;
       if (++ticks > 1000) throw new Error('Program exceeds the 1000-instruction execution limit.');
 
       if (node.type === 'fn_def') {
         // Function definitions are collected prior to execution and do not execute inline
         continue;
+      }
+
+      if (node.type === 'return') {
+        if (callStack.length === 0) {
+          throw new Error('The return statement can only be used inside a function or routine.');
+        }
+        const activeFnFrame = callStack[callStack.length - 1];
+        const activeFnDef = functionsMap.get(activeFnFrame.name);
+        const hasValue = node.value !== undefined && node.value !== null;
+        if (activeFnDef?.returnsValue && !hasValue) {
+          throw new Error(`Function "${activeFnFrame.name}" must return an integer value.`);
+        }
+        if (!activeFnDef?.returnsValue && hasValue) {
+          throw new Error(`Procedure "${activeFnFrame.name}" does not return a value.`);
+        }
+        if (hasValue) {
+          const computed = resolveOperand(node.value, loopDepth);
+          if (computed < -10000 || computed > 10000) {
+            throw new Error(`Return value out of bounds (${computed}). Must be between -10,000 and 10,000.`);
+          }
+          executedValueReturns++;
+          return { __cvReturn: true, hasValue: true, value: computed };
+        }
+        return { __cvReturn: true, hasValue: false, value: undefined };
       }
 
       if (node.type === 'break') {
@@ -1944,90 +2416,12 @@ export function simulate(level, program, options = {}) {
       }
 
       if (node.type === 'fn_call') {
-        executedFunctionCalls++;
-        executedFunctions.add(node.name);
-        if (depth > 0) executedInsideLoopOrCond = true;
-
-        const fnDef = functionsMap.get(node.name);
-        if (!fnDef) {
-          throw new Error(`Undefined function "${node.name}". Define the function before calling it.`);
-        }
-
-        const expectedParams = fnDef.params || [];
-        const passedArgs = node.args || [];
-        if (passedArgs.length !== expectedParams.length) {
-          throw new Error(`Function "${node.name}" expects ${expectedParams.length} argument(s), but received ${passedArgs.length}.`);
-        }
-
-        if (callStack.length >= MAX_CALL_DEPTH) {
-          throw new Error(`Call stack depth limit exceeded (maximum ${MAX_CALL_DEPTH} frames).`);
-        }
-
-        if (callStack.some(f => f.name === node.name)) {
-          throw new Error(`Recursion is not permitted in this stage. Function "${node.name}" cannot call itself directly or indirectly.`);
-        }
-
-        // Arguments evaluated left-to-right in caller scope (pass-by-value)
-        const evaluatedArgs = passedArgs.map(arg => resolveOperand(arg, loopDepth));
-        if (evaluatedArgs.length > 0) {
-          hasParameterizedCall = true;
-          for (const v of evaluatedArgs) executedArgValues.add(v);
-        }
-
-        const callerName = callStack.length > 0 ? callStack[callStack.length - 1].name : 'main';
-        const newFrame = {
-          name: node.name,
-          params: Object.create(null),
-          locals: Object.create(null),
-          caller: callerName,
-          returnNodeId: node.nodeId || null
-        };
-
-        for (let i = 0; i < expectedParams.length; i++) {
-          const pName = expectedParams[i];
-          newFrame.params[pName] = evaluatedArgs[i];
-          newFrame.locals[pName] = evaluatedArgs[i];
-        }
-
-        callStack.push(newFrame);
-
-        const callMeta = {
-          callStack: getCallStackSnapshot(),
-          activeRoutine: node.name,
-          fnCall: {
-            name: node.name,
-            args: evaluatedArgs,
-            caller: callerName,
-            explanation: `"${node.name}" runs these instructions whenever you call it.`
-          }
-        };
-        if (node.nodeId) callMeta.nodeId = node.nodeId;
-        if (node.blockId) callMeta.blockId = node.blockId;
-
-        snapshot('fn_call', `Calling routine "${node.name}"${evaluatedArgs.length ? `(${evaluatedArgs.join(', ')})` : ''}.`, true, callMeta);
-
-        if (Array.isArray(fnDef.body) && fnDef.body.length > 0) {
-          run(fnDef.body, depth + 1, loopDepth);
-        }
-
-        callStack.pop();
-
-        const returnMeta = {
-          callStack: getCallStackSnapshot(),
-          activeRoutine: callStack.length > 0 ? callStack[callStack.length - 1].name : null,
-          fnReturn: {
-            name: node.name,
-            caller: callerName
-          }
-        };
-        if (node.nodeId) returnMeta.nodeId = node.nodeId;
-        if (node.blockId) returnMeta.blockId = node.blockId;
-
-        snapshot('fn_return', `Routine "${node.name}" completed. Returning to ${callerName}.`, true, returnMeta);
+        executeFunctionCall(node, loopDepth, false);
         continue;
       }
 
       if (node.type === 'var_set') {
+        markUnwindWork();
         const varName = node.var || node.variable;
         const err = getIdentifierError(varName);
         if (err) throw new Error(err);
@@ -2149,6 +2543,7 @@ export function simulate(level, program, options = {}) {
         for (let i = 0; i < node.count; i++) {
           if (stopped) break;
           const res = run(node.body, depth + 1, loopDepth + 1);
+          if (res?.__cvReturn) return res;
           if (res?.break) break;
         }
         continue;
@@ -2204,6 +2599,7 @@ export function simulate(level, program, options = {}) {
           maxExecutedLoopDepth = Math.max(maxExecutedLoopDepth, loopDepth + 1);
           if (Array.isArray(node.body) && node.body.length > 0) {
             const res = run(node.body, depth + 1, loopDepth + 1);
+            if (res?.__cvReturn) return res;
             if (res?.break) break;
           }
         }
@@ -2233,10 +2629,10 @@ export function simulate(level, program, options = {}) {
         }
         if (condEval.outcome) {
           const res = run(node.body, depth + 1, loopDepth);
-          if (res?.break) return res;
+          if (res?.break || res?.__cvReturn) return res;
         } else if (node.elseBody && node.elseBody.length > 0) {
           const res = run(node.elseBody, depth + 1, loopDepth);
-          if (res?.break) return res;
+          if (res?.break || res?.__cvReturn) return res;
         }
         continue;
       }
@@ -2245,6 +2641,7 @@ export function simulate(level, program, options = {}) {
         throw new Error('A run can contain at most 150 actions.');
       }
 
+      markUnwindWork();
       const actionMeta = {};
       if (node.nodeId) actionMeta.nodeId = node.nodeId;
       if (node.blockId) actionMeta.blockId = node.blockId;
@@ -2323,7 +2720,23 @@ export function simulate(level, program, options = {}) {
 
   // Execute top-level non-function statements sequentially
   const mainStatements = program.filter(n => n && n.type !== 'fn_def');
-  run(mainStatements);
+  try {
+    run(mainStatements);
+  } catch (err) {
+    if (err && err.isStackLimit) {
+      stopped = true;
+      state.crashed = true;
+      state.health = Math.max(0, state.health - 1);
+      state.message = err.message;
+      snapshot('stack_limit', err.message, false, {
+        nodeId: err.nodeId || null,
+        blockId: err.blockId || null,
+        stackLimit: true
+      });
+    } else {
+      throw err;
+    }
+  }
 
   if (level.requireSortedArray || level.requireBinarySearch) {
     for (const [arrName, arr] of Object.entries(state.arrays)) {
@@ -2424,6 +2837,14 @@ export function simulate(level, program, options = {}) {
       ? 'This sector requires implementing binary search to find target keys and dismantle the guardian.'
       : !isAssessment && level.maxComparisons && executedComparisons > level.maxComparisons
       ? `Comparison limit exceeded: ${executedComparisons}/${level.maxComparisons}. Binary search should narrow the range faster.`
+      : level.requireRecursion && executedRecursiveCalls === 0 && !(isAssessment && options.allowZeroDepthAssessment)
+      ? 'This sector requires a function or routine that calls itself recursively.'
+      : level.requireBaseCase && executedBaseCaseReturns === 0
+      ? 'This sector requires a base case that stops recursion and returns cleanly.'
+      : level.requireUnwindAction && executedActionsAfterRecursiveCall === 0
+      ? 'This sector requires performing actions after the recursive call so work runs while the call stack unwinds.'
+      : level.requireReturnValue && executedValueReturns === 0
+      ? 'This sector requires returning an integer value from your recursive function.'
       : level.requireFunction && (executedFunctionCalls === 0 || executedFunctions.size === 0)
       ? 'This sector requires defining and calling a routine.'
       : level.requireFunctionCalls && executedFunctionCalls < level.requireFunctionCalls
@@ -2483,6 +2904,11 @@ export function simulate(level, program, options = {}) {
     executedComparisons,
     executedBreaks,
     executedSwaps,
-    maxExecutedLoopDepth
+    maxExecutedLoopDepth,
+    executedRecursiveCalls,
+    maxExecutedCallDepth,
+    executedActionsAfterRecursiveCall,
+    executedValueReturns,
+    executedBaseCaseReturns
   };
 }

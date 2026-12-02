@@ -21,7 +21,7 @@ const repeat = (count, ...body) => ({ type: 'repeat', count, body });
 const ifSensor = (sensor, body, elseBody = []) => ({ type: 'if', sensor, body, elseBody });
 
 test('Level definitions and initial world state', () => {
-  assert.equal(levels.length, 56);
+  assert.equal(levels.length, 62);
   assert.equal(directions.length, 4);
   assert.deepEqual(directions[0], { x: 1, y: 0 }); // East
   assert.deepEqual(directions[1], { x: 0, y: 1 }); // South
@@ -368,12 +368,12 @@ test('Determinism: identical inputs yield identical frame snapshots', () => {
   assert.equal(run1.frames[3].x, 4);
 });
 
-test('56-level campaign structural integrity and district distribution', () => {
-  assert.equal(levels.length, 56);
+test('62-level campaign structural integrity and district distribution', () => {
+  assert.equal(levels.length, 62);
 
-  // Verify unique IDs 1..56
+  // Verify unique IDs 1..62
   const ids = levels.map((l) => l.id);
-  assert.deepEqual(ids, Array.from({ length: 56 }, (_, i) => i + 1));
+  assert.deepEqual(ids, Array.from({ length: 62 }, (_, i) => i + 1));
 
   // Verify map invariants: exactly one 'S', exactly one 'G', valid par
   for (const lvl of levels) {
@@ -385,7 +385,7 @@ test('56-level campaign structural integrity and district distribution', () => {
     assert.ok(lvl.par >= 1, `Level ${lvl.id} must have par >= 1`);
   }
 
-  // Verify districts taxonomy (11 districts)
+  // Verify districts taxonomy (12 districts)
   const districts = [
     { name: 'Neon Outskirts', slice: [0, 4], expectedCount: 4 },
     { name: 'Cipher District', slice: [4, 8], expectedCount: 4 },
@@ -397,7 +397,8 @@ test('56-level campaign structural integrity and district distribution', () => {
     { name: 'Procedural Matrix', slice: [32, 38], expectedCount: 6 },
     { name: 'Memory Matrix', slice: [38, 44], expectedCount: 6 },
     { name: 'Search Matrix', slice: [44, 50], expectedCount: 6 },
-    { name: 'Sorting Matrix', slice: [50, 56], expectedCount: 6 }
+    { name: 'Sorting Matrix', slice: [50, 56], expectedCount: 6 },
+    { name: 'Recursion Core', slice: [56, 62], expectedCount: 6 }
   ];
 
   for (const d of districts) {
@@ -453,7 +454,7 @@ test('Advanced sector requirements and dead branch execution guards', () => {
   assert.match(noSensorRes.message, /requires an evaluated sensor condition/);
 });
 
-test('Playable solutions for all 56 campaign levels', () => {
+test('Playable solutions for all 62 campaign levels', () => {
   const solutions1to12 = [
     [repeat(3, m)],
     [m, c, m, m, c, m],
@@ -1116,10 +1117,157 @@ test('Playable solutions for all 56 campaign levels', () => {
         ]
       },
       m, a, m, m, m, j, m, c, m, m, p, p, p, m, m, m
+    ],
+    57: [
+      {
+        type: 'fn_def',
+        name: 'step_run',
+        params: ['n'],
+        body: [
+          {
+            type: 'if',
+            condition: { type: 'compare', left: 'n', op: '<=', right: 0 },
+            body: [{ type: 'return' }]
+          },
+          m,
+          { type: 'fn_call', name: 'step_run', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] }
+        ]
+      },
+      { type: 'fn_call', name: 'step_run', args: [4] }
+    ],
+    58: [
+      {
+        type: 'fn_def',
+        name: 'countdown',
+        params: ['steps'],
+        body: [
+          {
+            type: 'if',
+            condition: { type: 'compare', left: 'steps', op: '<=', right: 0 },
+            body: [{ type: 'return' }]
+          },
+          m,
+          { type: 'if', sensor: 'energy', body: [c] },
+          { type: 'fn_call', name: 'countdown', args: [{ type: 'binary_op', op: '-', left: 'steps', right: 1 }] }
+        ]
+      },
+      { type: 'fn_call', name: 'countdown', args: [6] }
+    ],
+    59: [
+      {
+        type: 'fn_def',
+        name: 'patrol',
+        params: ['n'],
+        body: [
+          {
+            type: 'if',
+            condition: { type: 'compare', left: 'n', op: '<=', right: 0 },
+            body: [a, r, r, { type: 'return' }]
+          },
+          m,
+          { type: 'fn_call', name: 'patrol', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] },
+          m
+        ]
+      },
+      { type: 'fn_call', name: 'patrol', args: [3] },
+      l, m, m
+    ],
+    60: [
+      {
+        type: 'fn_def',
+        name: 'sum_to',
+        params: ['n'],
+        returnsValue: true,
+        returnType: 'int',
+        body: [
+          {
+            type: 'if',
+            condition: { type: 'compare', left: 'n', op: '<=', right: 0 },
+            body: [{ type: 'return', value: 0 }]
+          },
+          {
+            type: 'return',
+            value: {
+              type: 'binary_op',
+              op: '+',
+              left: 'n',
+              right: { type: 'fn_call', name: 'sum_to', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] }
+            }
+          }
+        ]
+      },
+      { type: 'var_set', variable: 'answer', value: { type: 'fn_call', name: 'sum_to', args: ['targetN'] } },
+      repeat(5, m),
+      c,
+      repeat(3, m)
+    ],
+    61: [
+      {
+        type: 'fn_def',
+        name: 'scan',
+        params: ['i'],
+        returnsValue: true,
+        returnType: 'int',
+        body: [
+          {
+            type: 'if',
+            condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'beacons' } },
+            body: [{ type: 'return', value: -1 }]
+          },
+          {
+            type: 'if',
+            condition: { type: 'compare', left: { type: 'array_get', name: 'beacons', index: 'i' }, op: '==', right: 'target' },
+            body: [{ type: 'return', value: 'i' }]
+          },
+          {
+            type: 'return',
+            value: { type: 'fn_call', name: 'scan', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] }
+          }
+        ]
+      },
+      { type: 'var_set', variable: 'found', value: { type: 'fn_call', name: 'scan', args: [0] } },
+      m, a, repeat(4, m), c, repeat(2, m)
+    ],
+    62: [
+      {
+        type: 'fn_def',
+        name: 'count_matches',
+        params: ['i'],
+        returnsValue: true,
+        returnType: 'int',
+        body: [
+          {
+            type: 'if',
+            condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'signals' } },
+            body: [{ type: 'return', value: 0 }]
+          },
+          {
+            type: 'if',
+            condition: { type: 'compare', left: { type: 'array_get', name: 'signals', index: 'i' }, op: '==', right: 'target' },
+            body: [
+              {
+                type: 'return',
+                value: {
+                  type: 'binary_op',
+                  op: '+',
+                  left: 1,
+                  right: { type: 'fn_call', name: 'count_matches', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] }
+                }
+              }
+            ]
+          },
+          {
+            type: 'return',
+            value: { type: 'fn_call', name: 'count_matches', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] }
+          }
+        ]
+      },
+      { type: 'var_set', variable: 'count', value: { type: 'fn_call', name: 'count_matches', args: [0] } },
+      m, a, m, m, m, j, m, c, m, m, p, p, p, m, m, m
     ]
   };
 
-  for (let i = 0; i < 56; i++) {
+  for (let i = 0; i < 62; i++) {
     const lvl = levels[i];
     let prog;
     if (i < 12) {
@@ -1519,4 +1667,123 @@ test('Stage E5 sorting mechanics: atomic array_swap, constraints, and multiset i
   const badPassRes = simulate(lvl52, badPassProg);
   assert.equal(badPassRes.passed, false);
   assert.match(badPassRes.message, /Bubble pass incomplete|largest element must move to the rightmost cell/i);
+});
+
+test('Stage E6 recursion mechanics: base cases, unwinding, return values, local isolation, and stack bounds', () => {
+  const lvl33 = levels[32]; // Earlier Stage E2 level (allowRecursion: false)
+  const lvl57 = levels[56];
+  const lvl59 = levels[58];
+  const lvl60 = levels[59];
+
+  // 1. Earlier levels keep recursion disabled
+  const directRec = [
+    {
+      type: 'fn_def',
+      name: 'loop_fn',
+      params: ['n'],
+      body: [
+        { type: 'if', condition: { type: 'compare', left: 'n', op: '<=', right: 0 }, body: [{ type: 'return' }] },
+        m,
+        { type: 'fn_call', name: 'loop_fn', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] }
+      ]
+    },
+    { type: 'fn_call', name: 'loop_fn', args: [2] }
+  ];
+  assert.throws(() => validateProgram(directRec), /Recursion is not permitted/);
+  assert.throws(() => simulate(lvl33, directRec), /Recursion is not permitted/);
+
+  // 2. Return placement & return type mismatches rejected statically
+  assert.throws(
+    () => validateProgram([{ type: 'return', value: 1 }], { allowRecursion: true, allowFunctionReturns: true }),
+    /can only be used inside a function/
+  );
+  assert.throws(
+    () => validateProgram([
+      { type: 'fn_def', name: 'void_fn', params: [], returnsValue: false, body: [{ type: 'return', value: 5 }] }
+    ], { allowRecursion: true, allowFunctionReturns: true }),
+    /does not return a value/
+  );
+  assert.throws(
+    () => validateProgram([
+      { type: 'fn_def', name: 'int_fn', params: [], returnsValue: true, returnType: 'int', body: [{ type: 'return' }] }
+    ], { allowRecursion: true, allowFunctionReturns: true }),
+    /must return an integer value/
+  );
+  assert.throws(
+    () => validateProgram([
+      { type: 'fn_def', name: 'void_fn', params: [], returnsValue: false, body: [] },
+      { type: 'var_set', variable: 'x', value: { type: 'fn_call', name: 'void_fn', args: [] } }
+    ], { allowRecursion: true, allowFunctionReturns: true }),
+    /does not return a value/
+  );
+
+  // 3. Nested expression caller state preservation + isolated local variables + left-to-right arg eval
+  const nestedRes = simulate(
+    { ...lvl60, initialVariables: { targetN: 4, answer: 0 } },
+    [
+      {
+        type: 'fn_def',
+        name: 'trace_sum',
+        params: ['n'],
+        returnsValue: true,
+        returnType: 'int',
+        body: [
+          { type: 'var_set', variable: 'keep', value: 'n' },
+          { type: 'if', condition: { type: 'compare', left: 'n', op: '<=', right: 0 }, body: [{ type: 'return', value: 0 }] },
+          {
+            type: 'return',
+            value: {
+              type: 'binary_op',
+              op: '+',
+              left: 'keep',
+              right: { type: 'fn_call', name: 'trace_sum', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] }
+            }
+          }
+        ]
+      },
+      { type: 'var_set', variable: 'answer', value: { type: 'fn_call', name: 'trace_sum', args: ['targetN'] } },
+      repeat(5, m), c, repeat(3, m)
+    ]
+  );
+  assert.equal(nestedRes.passed, true);
+  assert.equal(nestedRes.state.variables.answer, 10);
+  assert.ok(nestedRes.executedRecursiveCalls >= 4);
+  assert.ok(nestedRes.frames.some(f => f.event === 'fn_call'));
+  assert.ok(nestedRes.frames.some(f => f.event === 'fn_return'));
+
+  // 4. Missing base case stops cleanly at bounded stack_limit with 0 stars & passed: false
+  const infiniteProg = [
+    {
+      type: 'fn_def',
+      name: 'spin',
+      params: ['n'],
+      body: [{ type: 'fn_call', name: 'spin', args: [{ type: 'binary_op', op: '+', left: 'n', right: 1 }] }]
+    },
+    { type: 'fn_call', name: 'spin', args: [1] }
+  ];
+  const overflowRes = simulate(lvl57, infiniteProg);
+  assert.equal(overflowRes.passed, false);
+  assert.equal(overflowRes.stars, 0);
+  assert.equal(overflowRes.state.crashed, true);
+  assert.equal(overflowRes.state.event, 'stack_limit');
+  assert.match(overflowRes.message, /Missing or unreachable base case|Maximum call stack depth/);
+
+  // 5. Level 59 rejects patrol without post-call unwinding action
+  const noUnwindProg = [
+    {
+      type: 'fn_def',
+      name: 'patrol',
+      params: ['n'],
+      body: [
+        { type: 'if', condition: { type: 'compare', left: 'n', op: '<=', right: 0 }, body: [a, r, r, { type: 'return' }] },
+        m,
+        { type: 'fn_call', name: 'patrol', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] }
+      ]
+    },
+    { type: 'fn_call', name: 'patrol', args: [3] },
+    m, m, m, l, m, m
+  ];
+  const noUnwindRes = simulate(lvl59, noUnwindProg);
+  assert.equal(noUnwindRes.passed, false);
+  assert.match(noUnwindRes.message, /after the recursive call|unwind/i);
 });

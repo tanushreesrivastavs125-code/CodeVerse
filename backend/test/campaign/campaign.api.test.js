@@ -522,6 +522,7 @@ describe('Campaign & Game API Contracts (/api/game)', () => {
       for (const lvl of body.data) {
         assert.equal(lvl.searchCases, undefined, `Level ${lvl.id} must not leak private searchCases in API response`);
         assert.equal(lvl.sortingCases, undefined, `Level ${lvl.id} must not leak private sortingCases in API response`);
+        assert.equal(lvl.recursionCases, undefined, `Level ${lvl.id} must not leak private recursionCases in API response`);
         assert.equal(lvl.assessment, undefined, `Level ${lvl.id} must not leak assessment config in API response`);
       }
     });
@@ -631,6 +632,46 @@ describe('Campaign & Game API Contracts (/api/game)', () => {
       assert.equal(body.data.earned.xp, 0);
       assert.equal(body.data.earned.coins, 0);
       assert.match(body.data.message, /Assessment failed/i);
+    });
+
+    test('POST /api/game/levels/62/run rejects hardcoded count on varied backend recursion fixtures', async () => {
+      mock.method(CampaignProgress, 'exists', async () => true);
+      mock.method(User, 'findById', async () => testUser);
+      mock.method(CampaignAttempt, 'create', async () => ({}));
+
+      // Hardcodes count = 2 -> matches displayed signals [3, -1, 5, 0, 5], fails backend recursion fixtures
+      const hardcodedRecursion = [
+        {
+          type: 'fn_def',
+          name: 'count_matches',
+          params: ['i'],
+          returnsValue: true,
+          returnType: 'int',
+          body: [
+            { type: 'if', condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'signals' } }, body: [{ type: 'return', value: 2 }] },
+            { type: 'return', value: { type: 'fn_call', name: 'count_matches', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] } }
+          ]
+        },
+        { type: 'var_set', variable: 'count', value: { type: 'fn_call', name: 'count_matches', args: [0] } },
+        { type: 'move' }, { type: 'activate' }, { type: 'move' }, { type: 'move' }, { type: 'move' },
+        { type: 'jump' }, { type: 'move' }, { type: 'collect' }, { type: 'move' }, { type: 'move' },
+        { type: 'pulse' }, { type: 'pulse' }, { type: 'pulse' }, { type: 'move' }, { type: 'move' }, { type: 'move' }
+      ];
+
+      const res = await fetch(`${baseUrl}/api/game/levels/62/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+        body: JSON.stringify({ program: hardcodedRecursion })
+      });
+
+      const body = await res.json();
+      assert.equal(res.status, 200);
+      assert.equal(body.data.passed, false);
+      assert.equal(body.data.stars, 0);
+      assert.equal(body.data.unlockedNext, false);
+      assert.equal(body.data.earned.xp, 0);
+      assert.equal(body.data.earned.coins, 0);
+      assert.match(body.data.message, /Assessment failed|Recursion evaluation failed/i);
     });
   });
 });

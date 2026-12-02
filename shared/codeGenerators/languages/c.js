@@ -7,7 +7,9 @@ import {
   collectGlobalVariables,
   collectFunctionLocals,
   collectProgramArrays,
-  partitionAst
+  partitionAst,
+  endsWithUnconditionalReturn,
+  hasAstRecursion
 } from '../helpers.js';
 
 /**
@@ -51,6 +53,8 @@ export function generateC(ast, options = {}) {
   let hasArrays = false;
   let hasSwap = false;
   let hasFunctions = false;
+  let hasReturn = false;
+  const hasRecursion = hasAstRecursion(ast);
   let loopGuardCounter = 0;
 
   const { functions, body } = partitionAst(ast);
@@ -97,8 +101,9 @@ export function generateC(ast, options = {}) {
     const paramDecls = fn.params?.length
       ? (isRunnable ? fn.params.map(p => `int _cv_param_${p}`).join(', ') : fn.params.map(p => `int ${p}`).join(', '))
       : 'void';
-    builder.addLine(0, `void ${fn.name}(${paramDecls});`);
-    prototypesBuilder.addLine(0, `void ${fn.name}(${paramDecls});`);
+    const retType = fn.returnsValue ? 'int' : 'void';
+    builder.addLine(0, `${retType} ${fn.name}(${paramDecls});`);
+    prototypesBuilder.addLine(0, `${retType} ${fn.name}(${paramDecls});`);
   }
   if (functions.length > 0) {
     builder.addBlank();
@@ -111,18 +116,20 @@ export function generateC(ast, options = {}) {
     const paramDecls = fn.params?.length
       ? (isRunnable ? fn.params.map(p => `int _cv_param_${p}`).join(', ') : fn.params.map(p => `int ${p}`).join(', '))
       : 'void';
-    builder.addLine(0, `void ${fn.name}(${paramDecls}) {`, fn.nodeId, {
+    const retType = fn.returnsValue ? 'int' : 'void';
+    builder.addLine(0, `${retType} ${fn.name}(${paramDecls}) {`, fn.nodeId, {
       blockId: fn.blockId,
       type: 'fn_def',
       name: fn.name
     });
-    functionsBuilder.addLine(0, `void ${fn.name}(${paramDecls}) {`);
+    functionsBuilder.addLine(0, `${retType} ${fn.name}(${paramDecls}) {`);
 
     if (isRunnable) {
       builder.addLine(1, `_cv_enter_fn("${fn.name}");`);
       functionsBuilder.addLine(1, `_cv_enter_fn("${fn.name}");`);
-      builder.addLine(1, 'if (g_crashed) return;');
-      functionsBuilder.addLine(1, 'if (g_crashed) return;');
+      const crashRet = fn.returnsValue ? 'if (g_crashed) return 0;' : 'if (g_crashed) return;';
+      builder.addLine(1, crashRet);
+      functionsBuilder.addLine(1, crashRet);
 
       if (fn.params?.length) {
         hasVariables = true;
@@ -151,9 +158,18 @@ export function generateC(ast, options = {}) {
     compileNodes(builder, fn.body || [], 1, 0);
     compileNodes(functionsBuilder, fn.body || [], 1, 0);
 
-    if (isRunnable) {
-      builder.addLine(1, `_cv_exit_fn();`);
-      functionsBuilder.addLine(1, `_cv_exit_fn();`);
+    if (isRunnable && !endsWithUnconditionalReturn(fn.body)) {
+      if (fn.returnsValue) {
+        builder.addLine(1, `_cv_missing_return("${fn.name}");`);
+        functionsBuilder.addLine(1, `_cv_missing_return("${fn.name}");`);
+        builder.addLine(1, '_cv_exit_fn();');
+        functionsBuilder.addLine(1, '_cv_exit_fn();');
+        builder.addLine(1, 'return 0;');
+        functionsBuilder.addLine(1, 'return 0;');
+      } else {
+        builder.addLine(1, '_cv_exit_fn();');
+        functionsBuilder.addLine(1, '_cv_exit_fn();');
+      }
     }
 
     builder.addLine(0, '}', fn.nodeId, {
@@ -348,6 +364,25 @@ export function generateC(ast, options = {}) {
           blockId: node.blockId,
           type: 'if'
         });
+      } else if (node.type === 'return') {
+        hasReturn = true;
+        const hasValue = node.value !== undefined && node.value !== null;
+        if (hasValue) {
+          const valStr = formatOperand(node.value, 'c', options);
+          const stmt = isRunnable
+            ? `{ int _cv_ret = _cv_check_return((long long)(${valStr})); _cv_exit_fn(); return _cv_ret; }`
+            : `return ${valStr};`;
+          targetBuilder.addLine(depth, stmt, node.nodeId, {
+            blockId: node.blockId,
+            type: 'return'
+          });
+        } else {
+          const stmt = isRunnable ? '{ _cv_exit_fn(); return; }' : 'return;';
+          targetBuilder.addLine(depth, stmt, node.nodeId, {
+            blockId: node.blockId,
+            type: 'return'
+          });
+        }
       } else if (node.type === 'break') {
         targetBuilder.addLine(depth, 'break;', node.nodeId, {
           blockId: node.blockId,
@@ -373,7 +408,23 @@ export function generateC(ast, options = {}) {
     explanations.push({
       id: 'functions',
       title: 'Procedural Routines in C',
-      text: 'In C99, functions bundle reusable instructions. Function prototypes declare the name and parameter signature before invocation.'
+      text: 'In C99, prototypes and functions declare "void" procedures or "int" functions returning an integer value.'
+    });
+  }
+
+  if (hasRecursion) {
+    explanations.push({
+      id: 'recursion',
+      title: 'C99 Call Stack and Recursion',
+      text: 'Each recursive C function call gets its own pass-by-value parameters and stack variables, unwinding as each call returns.'
+    });
+  }
+
+  if (hasReturn) {
+    explanations.push({
+      id: 'returns',
+      title: 'C Return Statements',
+      text: 'The "return" statement exits the current C function frame and sends a computed integer back to the waiting caller.'
     });
   }
 

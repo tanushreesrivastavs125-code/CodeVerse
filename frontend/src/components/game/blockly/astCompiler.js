@@ -53,6 +53,24 @@ function extractOperand(block, fallback = 0) {
     return { type: 'midpoint', low, high };
   }
 
+  if (block.type === 'cv_fn_call_expr') {
+    const fnName = block.getFieldValue('NAME') || 'calc';
+    const err = getIdentifierError(fnName);
+    if (err) throw new Error(err);
+    const argBlock = block.getInputTargetBlock ? block.getInputTargetBlock('ARG') : null;
+    const arg = extractOperand(argBlock, 0);
+    const callExpr = {
+      type: 'fn_call',
+      name: fnName,
+      args: [arg]
+    };
+    if (block.id) {
+      callExpr.nodeId = block.id;
+      callExpr.blockId = block.id;
+    }
+    return callExpr;
+  }
+
   if (block.type === 'math_number' || block.type === 'cv_val_num') {
     const num = Number.parseInt(block.getFieldValue('NUM'), 10);
     return Number.isNaN(num) ? 0 : num;
@@ -196,8 +214,24 @@ export function compileBlockSequence(block) {
         whileNode.blockId = current.id;
       }
       nodes.push(whileNode);
-    } else if (type === 'cv_fn_def' || type === 'cv_fn_def_param') {
+    } else if (type === 'cv_fn_def' || type === 'cv_fn_def_param' || type === 'cv_fn_def_return') {
       throw new Error('Function definitions must be at top-level.');
+    } else if (type === 'cv_return_void') {
+      const retNode = { type: 'return' };
+      if (current.id) {
+        retNode.nodeId = current.id;
+        retNode.blockId = current.id;
+      }
+      nodes.push(retNode);
+    } else if (type === 'cv_return') {
+      const valBlock = current.getInputTargetBlock ? current.getInputTargetBlock('VALUE') : null;
+      const value = extractOperand(valBlock, 0);
+      const retNode = { type: 'return', value };
+      if (current.id) {
+        retNode.nodeId = current.id;
+        retNode.blockId = current.id;
+      }
+      nodes.push(retNode);
     } else if (type === 'cv_fn_call') {
       const fnName = current.getFieldValue('NAME') || 'my_routine';
       const err = getIdentifierError(fnName);
@@ -294,7 +328,7 @@ export function compileBlockSequence(block) {
         swapNode.blockId = current.id;
       }
       nodes.push(swapNode);
-    } else if (type.startsWith('cv_') && type !== 'cv_sensor' && type !== 'cv_compare' && type !== 'cv_var_get' && type !== 'cv_array_get' && type !== 'cv_array_length' && type !== 'cv_math_op' && type !== 'cv_midpoint') {
+    } else if (type.startsWith('cv_') && type !== 'cv_sensor' && type !== 'cv_compare' && type !== 'cv_var_get' && type !== 'cv_array_get' && type !== 'cv_array_length' && type !== 'cv_math_op' && type !== 'cv_midpoint' && type !== 'cv_fn_call_expr') {
       const actionName = type.slice(3);
 
       if (actionName === 'repeat') {
@@ -437,7 +471,7 @@ export function compileBlockSequence(block) {
       if (first) {
         nodes.push(first);
       }
-    } else if (type === 'cv_sensor' || type === 'math_number' || type === 'cv_compare' || type === 'cv_var_get' || type === 'cv_val_num' || type === 'cv_math_op' || type === 'cv_midpoint' || type === 'cv_array_get' || type === 'cv_array_length') {
+    } else if (type === 'cv_sensor' || type === 'math_number' || type === 'cv_compare' || type === 'cv_var_get' || type === 'cv_val_num' || type === 'cv_math_op' || type === 'cv_midpoint' || type === 'cv_array_get' || type === 'cv_array_length' || type === 'cv_fn_call_expr') {
       // Standalone loose value blocks sitting in workspace outside statement stack are ignored
     } else {
       throw new Error(`Unrecognized block in sequence: ${type}. Please replace with a standard CodeVerse action.`);
@@ -470,22 +504,24 @@ export function compileWorkspaceToAST(workspace) {
       continue;
     }
 
-    if (block.type === 'cv_fn_def' || block.type === 'cv_fn_def_param') {
+    if (block.type === 'cv_fn_def' || block.type === 'cv_fn_def_param' || block.type === 'cv_fn_def_return') {
       const fnName = block.getFieldValue('NAME') || 'my_routine';
       const nameErr = getIdentifierError(fnName);
       if (nameErr) throw new Error(nameErr);
       const params = [];
-      if (block.type === 'cv_fn_def_param') {
-        const pName = block.getFieldValue('PARAM') || 'steps';
+      if (block.type === 'cv_fn_def_param' || block.type === 'cv_fn_def_return') {
+        const pName = block.getFieldValue('PARAM') || (block.type === 'cv_fn_def_return' ? 'n' : 'steps');
         const pErr = getIdentifierError(pName);
         if (pErr) throw new Error(pErr);
         params.push(pName);
       }
+      const returnsValue = block.type === 'cv_fn_def_return';
       const bodyBlock = block.getInputTargetBlock('DO');
       const fnNode = {
         type: 'fn_def',
         name: fnName,
         params,
+        ...(returnsValue ? { returnsValue: true, returnType: 'int' } : {}),
         body: bodyBlock ? compileBlockSequence(bodyBlock) : []
       };
       if (block.id) {
@@ -509,7 +545,7 @@ export function compileWorkspaceToAST(workspace) {
  * @param {Array<object>} program
  * @returns {{ valid: boolean, error: string | null }}
  */
-export function validateProgramAST(program) {
+export function validateProgramAST(program, level = null) {
   if (!Array.isArray(program) || program.length === 0) {
     return {
       valid: false,
@@ -518,8 +554,11 @@ export function validateProgramAST(program) {
   }
 
   try {
-    // Validate AST canonical constraints from shared/game.js (size, variables, commands, ranges)
-    validateProgram(program);
+    // Validate AST canonical constraints from shared/game.js (size, variables, commands, ranges, level gates)
+    validateProgram(program, {
+      allowRecursion: Boolean(level?.allowRecursion),
+      allowFunctionReturns: Boolean(level?.allowFunctionReturns)
+    });
 
     // Recursively count nodes and check depth
     let count = 0;
@@ -577,6 +616,10 @@ function formatPreviewOperand(op) {
   if (op.type === 'binary_op' || op.type === 'math_op') {
     if (op.op === '/') return `Math.trunc(${formatPreviewOperand(op.left)} / ${formatPreviewOperand(op.right)})`;
     return `(${formatPreviewOperand(op.left)} ${op.op || '+'} ${formatPreviewOperand(op.right)})`;
+  }
+  if (op.type === 'fn_call') {
+    const argsStr = (op.args || []).map((a) => formatPreviewOperand(a)).join(', ');
+    return `${op.name}(${argsStr})`;
   }
   if (op.type === 'midpoint') return `Math.trunc((${formatPreviewOperand(op.low)} + ${formatPreviewOperand(op.high)}) / 2)`;
   return op.var || '0';
@@ -659,8 +702,13 @@ export function programToPreviewCode(ast, depth = 0) {
         return `${indent}function ${node.name}(${paramStr}) {\n${bodyCode}\n${indent}}`;
       }
 
+      if (node.type === 'return') {
+        const hasVal = node.value !== undefined && node.value !== null;
+        return hasVal ? `${indent}return ${formatPreviewOperand(node.value)};` : `${indent}return;`;
+      }
+
       if (node.type === 'fn_call') {
-        const argStr = (node.args || []).map(a => typeof a === 'object' ? (a?.var ?? '0') : a).join(', ');
+        const argStr = (node.args || []).map((a) => formatPreviewOperand(a)).join(', ');
         return `${indent}${node.name}(${argStr});`;
       }
 

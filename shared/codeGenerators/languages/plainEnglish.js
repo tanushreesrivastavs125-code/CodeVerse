@@ -1,5 +1,5 @@
 import { CodeBuilder } from '../codeBuilder.js';
-import { ACTION_DESCRIPTIONS, formatOperand, formatCondition } from '../helpers.js';
+import { ACTION_DESCRIPTIONS, formatOperand, formatCondition, hasAstRecursion } from '../helpers.js';
 
 /**
  * Generates clear, hierarchical Plain-English steps from an AST.
@@ -41,6 +41,9 @@ export function generatePlainEnglish(ast, options = {}) {
   let hasArrays = false;
   let hasSwap = false;
   let hasWhile = false;
+  let hasFunctions = false;
+  let hasReturn = false;
+  const hasRecursion = hasAstRecursion(ast);
 
   function formatSequence(nodes, depth = 0, stepPrefix = '') {
     nodes.forEach((node, idx) => {
@@ -183,8 +186,10 @@ export function generatePlainEnglish(ast, options = {}) {
           type: 'if'
         });
       } else if (node.type === 'fn_def') {
+        hasFunctions = true;
         const paramText = node.params?.length ? ` with parameter "${node.params.join(', ')}"` : '';
-        builder.addLine(depth, `Define routine "${node.name}"${paramText}:`, node.nodeId, {
+        const returnText = node.returnsValue ? ' (returns a number)' : '';
+        builder.addLine(depth, `Define routine "${node.name}"${paramText}${returnText}:`, node.nodeId, {
           blockId: node.blockId,
           type: 'fn_def',
           name: node.name
@@ -199,6 +204,7 @@ export function generatePlainEnglish(ast, options = {}) {
           type: 'fn_def'
         });
       } else if (node.type === 'fn_call') {
+        hasFunctions = true;
         const argText = node.args?.length
           ? ` passing ${node.args.map(a => formatOperand(a, 'plainEnglish')).join(', ')}`
           : '';
@@ -207,6 +213,14 @@ export function generatePlainEnglish(ast, options = {}) {
           blockId: node.blockId,
           type: 'fn_call',
           name: node.name
+        });
+      } else if (node.type === 'return') {
+        hasReturn = true;
+        const hasValue = node.value !== undefined && node.value !== null;
+        const valText = hasValue ? ` ${formatOperand(node.value, 'plainEnglish')}` : '';
+        builder.addLine(depth, `${fullPrefix}Return${valText}`, node.nodeId, {
+          blockId: node.blockId,
+          type: 'return'
         });
       } else if (node.type === 'break') {
         const text = `${fullPrefix}Break out of loop`;
@@ -275,6 +289,30 @@ export function generatePlainEnglish(ast, options = {}) {
       id: 'sensor',
       title: 'Sensor Conditions',
       text: 'If-conditions scan the sector tile or heading. The indented steps only happen when the condition is true.'
+    });
+  }
+
+  if (hasFunctions) {
+    explanations.push({
+      id: 'functions',
+      title: 'Routines & Functions',
+      text: 'Routines group steps under a name so each call creates its own frame for parameters and local variables.'
+    });
+  }
+
+  if (hasRecursion) {
+    explanations.push({
+      id: 'recursion',
+      title: 'Base Case & Recursion',
+      text: 'A recursive routine calls itself on a smaller step while older calls wait on the call stack until the base case returns and the stack unwinds.'
+    });
+  }
+
+  if (hasReturn) {
+    explanations.push({
+      id: 'returns',
+      title: 'Return Statements',
+      text: 'Return stops the current call and sends control (and optionally an integer answer) back to the waiting caller.'
     });
   }
 

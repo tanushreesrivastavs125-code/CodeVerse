@@ -372,6 +372,73 @@ export function registerCodeVerseBlocks() {
       tooltip: 'Call Routine with Argument: Pass a numeric argument into a routine.\nWhen to use: To invoke a parameterized routine with different values.\nSyntax: name(value);'
     },
     {
+      type: 'cv_fn_def_return',
+      message0: 'define function %1 with parameter %2 returns integer %3 %4',
+      args0: [
+        {
+          type: 'field_input',
+          name: 'NAME',
+          text: 'calc'
+        },
+        {
+          type: 'field_input',
+          name: 'PARAM',
+          text: 'n'
+        },
+        {
+          type: 'input_dummy'
+        },
+        {
+          type: 'input_statement',
+          name: 'DO'
+        }
+      ],
+      colour: 285,
+      tooltip: 'Define Returning Function: Computes and returns an integer result (-10,000 to 10,000).\nSyntax: function name(param) -> int { return value; }'
+    },
+    {
+      type: 'cv_return_void',
+      message0: 'return early',
+      previousStatement: null,
+      nextStatement: null,
+      colour: 285,
+      tooltip: 'Return Early: Stops the current routine frame immediately and returns to its caller (ideal for base cases).\nSyntax: return;'
+    },
+    {
+      type: 'cv_return',
+      message0: 'return %1',
+      args0: [
+        {
+          type: 'input_value',
+          name: 'VALUE',
+          check: 'Number'
+        }
+      ],
+      previousStatement: null,
+      nextStatement: null,
+      colour: 285,
+      tooltip: 'Return Value: Exits the current returning function and sends the integer result back to the caller.\nSyntax: return value;'
+    },
+    {
+      type: 'cv_fn_call_expr',
+      message0: 'call function %1 with %2',
+      args0: [
+        {
+          type: 'field_input',
+          name: 'NAME',
+          text: 'calc'
+        },
+        {
+          type: 'input_value',
+          name: 'ARG',
+          check: 'Number'
+        }
+      ],
+      output: 'Number',
+      colour: 285,
+      tooltip: 'Call Function (Value): Calls a returning function and plugs its returned integer into an expression.\nSyntax: name(arg)'
+    },
+    {
       type: 'cv_array_create',
       message0: 'create array %1 with values %2',
       args0: [
@@ -762,6 +829,32 @@ export const gameToolbox = {
               }
             }
           }
+        },
+        { kind: 'block', type: 'cv_fn_def_return' },
+        { kind: 'block', type: 'cv_return_void' },
+        {
+          kind: 'block',
+          type: 'cv_return',
+          inputs: {
+            VALUE: {
+              shadow: {
+                type: 'math_number',
+                fields: { NUM: 0 }
+              }
+            }
+          }
+        },
+        {
+          kind: 'block',
+          type: 'cv_fn_call_expr',
+          inputs: {
+            ARG: {
+              shadow: {
+                type: 'math_number',
+                fields: { NUM: 1 }
+              }
+            }
+          }
         }
       ]
     },
@@ -851,7 +944,7 @@ export function getToolboxForLevel(level, showAll = false) {
       if (item.type === 'controls_repeat_ext' && allowed.has('cv_repeat')) return true;
       if (item.type === 'controls_if' && (allowed.has('cv_if') || allowed.has('cv_if_else'))) return true;
       // Allow math_number if cv_compare, cv_var_set, cv_array_get, or cv_array_set is allowed
-      if (item.type === 'math_number' && (allowed.has('cv_compare') || allowed.has('cv_var_set') || allowed.has('cv_var_change') || allowed.has('cv_fn_call_param') || allowed.has('cv_val_num') || allowed.has('cv_array_get') || allowed.has('cv_array_set') || allowed.has('cv_array_swap') || allowed.has('cv_math_op') || allowed.has('cv_midpoint'))) return true;
+      if (item.type === 'math_number' && (allowed.has('cv_compare') || allowed.has('cv_var_set') || allowed.has('cv_var_change') || allowed.has('cv_fn_call_param') || allowed.has('cv_fn_call_expr') || allowed.has('cv_return') || allowed.has('cv_val_num') || allowed.has('cv_array_get') || allowed.has('cv_array_set') || allowed.has('cv_array_swap') || allowed.has('cv_math_op') || allowed.has('cv_midpoint'))) return true;
       if (item.type === 'cv_var_get' && (allowed.has('cv_var_get') || allowed.has('cv_compare') || allowed.has('cv_math_op') || allowed.has('cv_midpoint'))) return true;
       return false;
     });

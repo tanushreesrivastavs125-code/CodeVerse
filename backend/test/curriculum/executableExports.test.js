@@ -956,6 +956,136 @@ describe('Stage D: Multi-Language Executable Exports Compilation & Semantic Veri
         { type: 'move' },
         { type: 'move' }
       ]
+    },
+    {
+      name: 'Stage E6 recursive countdown traverses cells and collects shards matching canonical simulator',
+      level: levels[57],
+      program: [
+        {
+          type: 'fn_def',
+          name: 'countdown',
+          params: ['steps'],
+          body: [
+            { type: 'if', condition: { type: 'compare', left: 'steps', op: '<=', right: 0 }, body: [{ type: 'return' }] },
+            { type: 'move' },
+            { type: 'if', sensor: 'energy', body: [{ type: 'collect' }] },
+            { type: 'fn_call', name: 'countdown', args: [{ type: 'binary_op', op: '-', left: 'steps', right: 1 }] }
+          ]
+        },
+        { type: 'fn_call', name: 'countdown', args: [6] }
+      ]
+    },
+    {
+      name: 'Stage E6 down-and-unwind recursion executes pre-call moves, base case turn, and post-call unwind moves',
+      level: levels[58],
+      program: [
+        {
+          type: 'fn_def',
+          name: 'patrol',
+          params: ['n'],
+          body: [
+            {
+              type: 'if',
+              condition: { type: 'compare', left: 'n', op: '<=', right: 0 },
+              body: [{ type: 'activate' }, { type: 'right' }, { type: 'right' }, { type: 'return' }]
+            },
+            { type: 'move' },
+            { type: 'fn_call', name: 'patrol', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] },
+            { type: 'move' }
+          ]
+        },
+        { type: 'fn_call', name: 'patrol', args: [3] },
+        { type: 'left' },
+        { type: 'move' },
+        { type: 'move' }
+      ]
+    },
+    {
+      name: 'Stage E6 recursive returning function sums triangular total and preserves caller frame state',
+      level: levels[59],
+      program: [
+        {
+          type: 'fn_def',
+          name: 'sum_to',
+          params: ['n'],
+          returnsValue: true,
+          returnType: 'int',
+          body: [
+            { type: 'var_set', variable: 'keep', value: 'n' },
+            { type: 'if', condition: { type: 'compare', left: 'n', op: '<=', right: 0 }, body: [{ type: 'return', value: 0 }] },
+            {
+              type: 'return',
+              value: {
+                type: 'binary_op',
+                op: '+',
+                left: 'keep',
+                right: { type: 'fn_call', name: 'sum_to', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] }
+              }
+            }
+          ]
+        },
+        { type: 'var_set', variable: 'answer', value: { type: 'fn_call', name: 'sum_to', args: ['targetN'] } },
+        { type: 'repeat', count: 5, body: [{ type: 'move' }] },
+        { type: 'collect' },
+        { type: 'repeat', count: 3, body: [{ type: 'move' }] }
+      ]
+    },
+    {
+      name: 'Stage E6 recursive array search reads global target and returns matching index',
+      level: levels[60],
+      program: [
+        {
+          type: 'fn_def',
+          name: 'scan',
+          params: ['i'],
+          returnsValue: true,
+          returnType: 'int',
+          body: [
+            { type: 'if', condition: { type: 'compare', left: 'i', op: '>=', right: { type: 'array_length', name: 'beacons' } }, body: [{ type: 'return', value: -1 }] },
+            { type: 'if', condition: { type: 'compare', left: { type: 'array_get', name: 'beacons', index: 'i' }, op: '==', right: 'target' }, body: [{ type: 'return', value: 'i' }] },
+            { type: 'return', value: { type: 'fn_call', name: 'scan', args: [{ type: 'binary_op', op: '+', left: 'i', right: 1 }] } }
+          ]
+        },
+        { type: 'var_set', variable: 'found', value: { type: 'fn_call', name: 'scan', args: [0] } },
+        { type: 'move' },
+        { type: 'activate' },
+        { type: 'repeat', count: 4, body: [{ type: 'move' }] },
+        { type: 'collect' },
+        { type: 'repeat', count: 2, body: [{ type: 'move' }] }
+      ]
+    },
+    {
+      name: 'Stage E6 missing base case hits bounded stack limit cleanly across all targets',
+      level: levels[56],
+      expectCrash: true,
+      expectedReason: 'Missing or unreachable base case',
+      program: [
+        {
+          type: 'fn_def',
+          name: 'forever',
+          params: ['n'],
+          body: [{ type: 'fn_call', name: 'forever', args: [{ type: 'binary_op', op: '+', left: 'n', right: 1 }] }]
+        },
+        { type: 'fn_call', name: 'forever', args: [1] }
+      ]
+    },
+    {
+      name: 'Stage E2 non-recursive level continues rejecting recursion at runtime in exports',
+      level: levels[32],
+      expectCrash: true,
+      expectedReason: 'Recursion is not permitted',
+      program: [
+        {
+          type: 'fn_def',
+          name: 'self_loop',
+          params: ['n'],
+          body: [
+            { type: 'if', condition: { type: 'compare', left: 'n', op: '<=', right: 0 }, body: [{ type: 'return' }] },
+            { type: 'fn_call', name: 'self_loop', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] }
+          ]
+        },
+        { type: 'fn_call', name: 'self_loop', args: [2] }
+      ]
     }
   ];
 

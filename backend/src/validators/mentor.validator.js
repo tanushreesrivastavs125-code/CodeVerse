@@ -75,8 +75,12 @@ export function validateMentorPayload(body) {
     if (!Array.isArray(body.program)) {
       throw new AppError('Program must be an array of AST commands.', 400, 'INVALID_PROGRAM');
     }
+    const targetLevel = levelId ? levels.find((l) => l.id === levelId) : null;
     try {
-      validateProgram(body.program);
+      validateProgram(body.program, {
+        allowRecursion: Boolean(targetLevel?.allowRecursion),
+        allowFunctionReturns: Boolean(targetLevel?.allowFunctionReturns)
+      });
       program = body.program;
     } catch (err) {
       throw new AppError(

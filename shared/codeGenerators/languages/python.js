@@ -7,7 +7,9 @@ import {
   collectGlobalVariables,
   collectFunctionLocals,
   collectProgramArrays,
-  partitionAst
+  partitionAst,
+  endsWithUnconditionalReturn,
+  hasAstRecursion
 } from '../helpers.js';
 
 /**
@@ -51,6 +53,8 @@ export function generatePython(ast, options = {}) {
   let hasArrays = false;
   let hasSwap = false;
   let hasFunctions = false;
+  let hasReturn = false;
+  const hasRecursion = hasAstRecursion(ast);
   let loopGuardCounter = 0;
 
   const { functions, body } = partitionAst(ast);
@@ -102,8 +106,11 @@ export function generatePython(ast, options = {}) {
       builder.addLine(1, 'try:');
       if (Array.isArray(fn.body) && fn.body.length > 0) {
         compileNodes(fn.body, 2, 0);
-      } else {
+      } else if (!fn.returnsValue) {
         builder.addLine(2, 'pass');
+      }
+      if (fn.returnsValue && !endsWithUnconditionalReturn(fn.body)) {
+        builder.addLine(2, `raise _cv_missing_return('${fn.name}')`);
       }
       builder.addLine(1, 'finally:');
       builder.addLine(2, '_cv_exit_fn()');
@@ -302,6 +309,22 @@ export function generatePython(ast, options = {}) {
           });
           compileNodes(node.elseBody, depth + 1, loopDepth);
         }
+      } else if (node.type === 'return') {
+        hasReturn = true;
+        const hasValue = node.value !== undefined && node.value !== null;
+        if (hasValue) {
+          const valStr = formatOperand(node.value, 'python', options);
+          const expr = isRunnable ? `_cv_check_return(drone, ${valStr})` : valStr;
+          builder.addLine(depth, `return ${expr}`, node.nodeId, {
+            blockId: node.blockId,
+            type: 'return'
+          });
+        } else {
+          builder.addLine(depth, 'return', node.nodeId, {
+            blockId: node.blockId,
+            type: 'return'
+          });
+        }
       } else if (node.type === 'break') {
         builder.addLine(depth, 'break', node.nodeId, {
           blockId: node.blockId,
@@ -327,6 +350,22 @@ export function generatePython(ast, options = {}) {
       id: 'functions',
       title: 'Routines and Functions in Python',
       text: 'In Python, "def name(params):" defines a reusable routine. Calling the routine creates an isolated local frame for its parameters and variables.'
+    });
+  }
+
+  if (hasRecursion) {
+    explanations.push({
+      id: 'recursion',
+      title: 'Recursion and Call Frames in Python',
+      text: 'Recursive functions pause the active frame while calling a smaller case, then unwind back through every paused call once the base case returns.'
+    });
+  }
+
+  if (hasReturn) {
+    explanations.push({
+      id: 'returns',
+      title: 'Python Return Values',
+      text: 'Use "return" to stop early in a base case or return an integer answer back to the waiting caller.'
     });
   }
 

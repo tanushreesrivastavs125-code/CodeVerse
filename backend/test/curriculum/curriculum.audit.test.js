@@ -11,18 +11,18 @@ import {
   diagnoseFailure
 } from '../../../shared/curriculum.js';
 
-test('Curriculum Audit: 56 Levels Complete and Mechanically Accurate', async (t) => {
-  await t.test('auditCurriculum passes with zero errors for all 56 levels', () => {
+test('Curriculum Audit: 62 Levels Complete and Mechanically Accurate', async (t) => {
+  await t.test('auditCurriculum passes with zero errors for all 62 levels', () => {
     assert.ok(Object.keys(VISUAL_LEGEND).length >= 7, 'VISUAL_LEGEND must define core mechanics');
     assert.ok(Object.keys(BLOCK_DEFINITIONS).length >= 14, 'BLOCK_DEFINITIONS must define core blocks');
-    assert.equal(Object.keys(LEVEL_CURRICULUM).length, 56, 'LEVEL_CURRICULUM must contain 56 levels');
+    assert.equal(Object.keys(LEVEL_CURRICULUM).length, 62, 'LEVEL_CURRICULUM must contain 62 levels');
     const result = auditCurriculum(levels);
     assert.equal(result.valid, true, `Audit failed: ${result.errors.join(', ')}`);
     assert.equal(result.errors.length, 0);
   });
 
   await t.test('every level contains required educational and pedagogical attributes', () => {
-    for (let id = 1; id <= 56; id++) {
+    for (let id = 1; id <= 62; id++) {
       const curriculum = getLevelCurriculum(id);
       assert.ok(curriculum, `Level ${id} curriculum must exist`);
       assert.equal(curriculum.id, id);
@@ -85,8 +85,8 @@ test('Curriculum Audit: 56 Levels Complete and Mechanically Accurate', async (t)
     assert.ok(l11.allowedBlocks.includes('cv_pulse'));
   });
 
-  await t.test('all 56 worked examples have valid AST and pass canonical simulation against demo boards', () => {
-    for (let id = 1; id <= 56; id++) {
+  await t.test('all 62 worked examples have valid AST and pass canonical simulation against demo boards', () => {
+    for (let id = 1; id <= 62; id++) {
       const curriculum = getLevelCurriculum(id);
       const { workedExample } = curriculum;
       assert.ok(workedExample, `Level ${id} must have workedExample`);
@@ -95,8 +95,13 @@ test('Curriculum Audit: 56 Levels Complete and Mechanically Accurate', async (t)
       assert.ok(Array.isArray(workedExample.demoMap), `Level ${id} demoMap must be array`);
       assert.ok(workedExample.demoInitialState, `Level ${id} demoInitialState must exist`);
 
+      const catalogLevel = levels.find(l => l.id === id);
+
       // 1. AST Validation
-      const isValid = validateProgram(workedExample.program);
+      const isValid = validateProgram(workedExample.program, {
+        allowRecursion: Boolean(workedExample.demoLevel?.allowRecursion ?? catalogLevel?.allowRecursion),
+        allowFunctionReturns: Boolean(workedExample.demoLevel?.allowFunctionReturns ?? catalogLevel?.allowFunctionReturns)
+      });
       assert.equal(isValid, true, `Worked example for level ${id} has invalid AST`);
 
       // 2. Canonical Simulation Execution

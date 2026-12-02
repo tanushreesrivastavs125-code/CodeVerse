@@ -239,6 +239,10 @@ export function getLoopVar(depth, usedVars = null) {
 export function collectProgramVariables(ast) {
   const vars = new Set();
   function walkOperand(op) {
+    if (typeof op === 'string') {
+      vars.add(op);
+      return;
+    }
     if (!op || typeof op !== 'object') return;
     if (op.type === 'var_get') {
       const v = op.var || op.variable;
@@ -250,6 +254,9 @@ export function collectProgramVariables(ast) {
     if (op.right) walkOperand(op.right);
     if (op.low) walkOperand(op.low);
     if (op.high) walkOperand(op.high);
+    if (op.type === 'fn_call' && Array.isArray(op.args)) {
+      for (const arg of op.args) walkOperand(arg);
+    }
   }
   function walk(nodes) {
     if (!Array.isArray(nodes)) return;
@@ -271,6 +278,9 @@ export function collectProgramVariables(ast) {
       }
       if (node.type === 'fn_call' && Array.isArray(node.args)) {
         for (const arg of node.args) walkOperand(arg);
+      }
+      if (node.type === 'return' && node.value !== undefined && node.value !== null) {
+        walkOperand(node.value);
       }
       if (node.condition && typeof node.condition === 'object' && node.condition.type === 'compare') {
         const left = node.condition.left;
@@ -308,6 +318,9 @@ export function collectProgramArrays(ast) {
     if (op.right) walkOperand(op.right);
     if (op.low) walkOperand(op.low);
     if (op.high) walkOperand(op.high);
+    if (op.type === 'fn_call' && Array.isArray(op.args)) {
+      for (const arg of op.args) walkOperand(arg);
+    }
   }
   function walk(nodes) {
     if (!Array.isArray(nodes)) return;
@@ -331,6 +344,9 @@ export function collectProgramArrays(ast) {
       }
       if (node.type === 'fn_call' && Array.isArray(node.args)) {
         for (const arg of node.args) walkOperand(arg);
+      }
+      if (node.type === 'return' && node.value !== undefined && node.value !== null) {
+        walkOperand(node.value);
       }
       if (node.condition && typeof node.condition === 'object' && node.condition.type === 'compare') {
         walkOperand(node.condition.left);
@@ -366,18 +382,55 @@ export function partitionAst(ast) {
 }
 
 /**
- * Collects variables referenced at the global level (outside function definitions).
+ * Collects variables assigned (var_set / var_change) inside a node sequence.
+ *
+ * @param {Array<object>} nodes
+ * @returns {Set<string>}
+ */
+function collectAssignedVariables(nodes) {
+  const assigned = new Set();
+  function walk(list) {
+    if (!Array.isArray(list)) return;
+    for (const node of list) {
+      if (!node || typeof node !== 'object') continue;
+      if (node.type === 'var_set' || node.type === 'var_change') {
+        const v = node.variable || node.var;
+        if (v && typeof v === 'string') assigned.add(v);
+      }
+      if (Array.isArray(node.body)) walk(node.body);
+      if (Array.isArray(node.elseBody)) walk(node.elseBody);
+    }
+  }
+  walk(nodes);
+  return assigned;
+}
+
+/**
+ * Collects variables referenced at the global level (outside function definitions),
+ * plus read-only global variables referenced inside function definitions.
  *
  * @param {Array<object>} ast
  * @returns {string[]}
  */
 export function collectGlobalVariables(ast) {
-  const { body } = partitionAst(ast);
-  return collectProgramVariables(body);
+  const { functions, body } = partitionAst(ast);
+  const globals = new Set(collectProgramVariables(body));
+  for (const fn of functions) {
+    if (!fn || !Array.isArray(fn.body)) continue;
+    const params = new Set(fn.params || []);
+    const assignedLocals = collectAssignedVariables(fn.body);
+    for (const v of collectProgramVariables(fn.body)) {
+      if (!params.has(v) && !assignedLocals.has(v)) {
+        globals.add(v);
+      }
+    }
+  }
+  return Array.from(globals);
 }
 
 /**
  * Collects local variables assigned within a function definition (excluding its parameters).
+ * Variables that are only read inside a function refer to globals and are not shadowed.
  *
  * @param {object} fnNode
  * @returns {string[]}
@@ -385,8 +438,108 @@ export function collectGlobalVariables(ast) {
 export function collectFunctionLocals(fnNode) {
   if (!fnNode || !Array.isArray(fnNode.body)) return [];
   const params = new Set(fnNode.params || []);
-  const allVars = collectProgramVariables(fnNode.body);
-  return allVars.filter(v => !params.has(v));
+  const assigned = collectAssignedVariables(fnNode.body);
+  return Array.from(assigned).filter(v => !params.has(v));
+}
+
+/**
+ * Checks whether a sequential block list is guaranteed to execute a `return`
+ * along all control-flow paths.
+ *
+ * @param {Array<object>} nodes
+ * @returns {boolean}
+ */
+export function endsWithUnconditionalReturn(nodes) {
+  if (!Array.isArray(nodes) || nodes.length === 0) return false;
+  for (const node of nodes) {
+    if (!node || typeof node !== 'object') continue;
+    if (node.type === 'return') return true;
+    if (
+      node.type === 'if' &&
+      Array.isArray(node.elseBody) &&
+      node.elseBody.length > 0 &&
+      endsWithUnconditionalReturn(node.body) &&
+      endsWithUnconditionalReturn(node.elseBody)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Detects whether any function definition in an AST can recursively call itself
+ * directly or indirectly.
+ *
+ * @param {Array<object>} ast
+ * @returns {boolean}
+ */
+export function hasAstRecursion(ast) {
+  const { functions } = partitionAst(ast);
+  if (functions.length === 0) return false;
+  const callGraph = new Map();
+
+  function collectOperandCalls(op, edges) {
+    if (!op || typeof op !== 'object') return;
+    if (op.type === 'fn_call' && op.name) {
+      edges.add(op.name);
+      if (Array.isArray(op.args)) op.args.forEach(a => collectOperandCalls(a, edges));
+      return;
+    }
+    if (op.index) collectOperandCalls(op.index, edges);
+    if (op.value) collectOperandCalls(op.value, edges);
+    if (op.left) collectOperandCalls(op.left, edges);
+    if (op.right) collectOperandCalls(op.right, edges);
+    if (op.low) collectOperandCalls(op.low, edges);
+    if (op.high) collectOperandCalls(op.high, edges);
+  }
+
+  function collectBodyCalls(nodes, edges) {
+    if (!Array.isArray(nodes)) return;
+    for (const node of nodes) {
+      if (!node || typeof node !== 'object') continue;
+      if (node.type === 'fn_call' && node.name) {
+        edges.add(node.name);
+        if (Array.isArray(node.args)) node.args.forEach(a => collectOperandCalls(a, edges));
+      }
+      if (node.value !== undefined) collectOperandCalls(node.value, edges);
+      if (node.amount !== undefined) collectOperandCalls(node.amount, edges);
+      if (node.index !== undefined) collectOperandCalls(node.index, edges);
+      if (node.indexA !== undefined) collectOperandCalls(node.indexA, edges);
+      if (node.indexB !== undefined) collectOperandCalls(node.indexB, edges);
+      if (node.condition && typeof node.condition === 'object') {
+        collectOperandCalls(node.condition.left, edges);
+        collectOperandCalls(node.condition.right, edges);
+      }
+      if (Array.isArray(node.body)) collectBodyCalls(node.body, edges);
+      if (Array.isArray(node.elseBody)) collectBodyCalls(node.elseBody, edges);
+    }
+  }
+
+  for (const fn of functions) {
+    const edges = new Set();
+    collectBodyCalls(fn.body || [], edges);
+    callGraph.set(fn.name, edges);
+  }
+
+  const visited = new Map();
+  function hasCycle(name) {
+    const state = visited.get(name) || 0;
+    if (state === 1) return true;
+    if (state === 2) return false;
+    visited.set(name, 1);
+    const edges = callGraph.get(name) || new Set();
+    for (const next of edges) {
+      if (callGraph.has(next) && hasCycle(next)) return true;
+    }
+    visited.set(name, 2);
+    return false;
+  }
+
+  for (const fn of functions) {
+    if (hasCycle(fn.name)) return true;
+  }
+  return false;
 }
 
 /**
@@ -529,6 +682,16 @@ export function formatOperand(operand, lang = 'javascript', options = {}) {
       if (lang === 'javascript') return `Math.trunc((${low} + ${high}) / 2)`;
       if (lang === 'python') return `int((${low} + ${high}) / 2)`;
       return `((${low} + ${high}) / 2)`;
+    }
+    if (operand.type === 'fn_call') {
+      const fnName = operand.name || 'routine';
+      const argsStr = Array.isArray(operand.args)
+        ? operand.args.map(a => formatOperand(a, lang, options)).join(', ')
+        : '';
+      if (lang === 'plainEnglish') {
+        return argsStr ? `result of "${fnName}"(${argsStr})` : `result of "${fnName}"()`;
+      }
+      return `${fnName}(${argsStr})`;
     }
   }
   if (varName) {
