@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { ApiClientError } from '../api/client.js';
 
@@ -16,8 +16,7 @@ export function SignupView() {
   const [errorMsg, setErrorMsg] = useState(null);
 
   if (isAuthenticated) {
-    navigate('/playground', { replace: true });
-    return null;
+    return <Navigate to="/playground" replace />;
   }
 
   const handleSubmit = async (e) => {

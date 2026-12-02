@@ -1,5 +1,9 @@
 import { useEffect } from 'react';
 import { getLevelCurriculum, diagnoseFailure } from '../../../../../shared/curriculum.js';
+import { levels } from '../../../../../shared/game.js';
+
+const TOTAL_SECTORS = levels.length;
+const TOTAL_DISTRICTS = new Set(levels.map((l) => l.zone).filter(Boolean)).size;
 
 /**
  * Returns plain-language pedagogical correction advice based on simulation result and level mechanics.
@@ -208,7 +212,9 @@ export function ResultModal({
             margin: '0 auto 1.25rem'
           }}
         >
-          {result.message || (isVictory ? 'Drone reached the extraction portal successfully.' : 'Program terminated before extraction.')}
+          {isVictory && !hasNextSector
+            ? 'All sectors secured! Final core challenge complete.'
+            : (result.message || (isVictory ? 'Drone reached the extraction portal successfully.' : 'Program terminated before extraction.'))}
         </p>
 
         {/* VICTORY DETAILS */}
@@ -283,10 +289,10 @@ export function ResultModal({
                 }}
               >
                 <div style={{ color: '#f0abfc', fontWeight: 800, fontSize: '0.95rem', letterSpacing: '0.05em' }}>
-                  🏆 CAMPAIGN COMPLETE // ALL 32 SECTORS CLEARED
+                  🏆 CAMPAIGN COMPLETE // ALL {TOTAL_SECTORS} SECTORS CLEARED
                 </div>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: '0.35rem 0 0' }}>
-                  Congratulations! You have completed all 32 sectors across all seven districts. Autonomous drone navigation and algorithmic mastery achieved.
+                  Congratulations! You have completed all {TOTAL_SECTORS} sectors across all {TOTAL_DISTRICTS} districts. Autonomous drone navigation and algorithmic mastery achieved.
                 </p>
               </div>
             )}
