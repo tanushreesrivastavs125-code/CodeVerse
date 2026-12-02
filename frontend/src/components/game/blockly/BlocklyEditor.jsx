@@ -49,6 +49,10 @@ export function BlocklyEditor({
   const [showAllBlocks, setShowAllBlocks] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
+  const [isGuideExpanded, setIsGuideExpanded] = useState(false);
+
+  const codeScrollRef = useRef(null);
+  const lineElementsRef = useRef(new Map());
 
   const onProgramChangeRef = useRef(onProgramChange);
   const initialXmlRef = useRef(initialXml);
@@ -381,6 +385,44 @@ export function BlocklyEditor({
 
   const activeMeta = LANGUAGE_METADATA[selectedLanguage] || LANGUAGE_METADATA.python;
 
+  const runtimeBadge = useMemo(() => {
+    if (!activeMeta.isExecutable) {
+      return {
+        ciLabel: '📖 Outline',
+        localLabel: 'Study outline (no runtime needed)',
+        tooltip: `${activeMeta.verificationStatus}. ${activeMeta.runtimeRequirement}.`
+      };
+    }
+    const localLabels = {
+      python: 'Local export requires Python 3 interpreter',
+      javascript: 'Local export requires Node.js runtime',
+      java: 'Local export requires JDK compiler & runtime',
+      cpp: 'Local export requires C++17 compiler',
+      c: 'Local export requires C99 compiler'
+    };
+    const localLabel = localLabels[activeMeta.id] || `Local export requires ${activeMeta.runtimeRequirement}`;
+    return {
+      ciLabel: '✅ CI-Verified Export',
+      localLabel,
+      tooltip: `${activeMeta.verificationStatus}. Simulated in-browser here; ${localLabel.toLowerCase()} (${activeMeta.runtimeRequirement}).`
+    };
+  }, [activeMeta]);
+
+  // Keep currently executing line visible within the code scroll container only (without moving outer page)
+  useEffect(() => {
+    if (activeTab !== 'code' || !activeLine || !codeScrollRef.current) return;
+    const scrollEl = codeScrollRef.current;
+    const lineEl = lineElementsRef.current.get(activeLine);
+    if (!lineEl) return;
+    const lineTop = lineEl.offsetTop;
+    const lineBottom = lineTop + lineEl.offsetHeight;
+    const viewTop = scrollEl.scrollTop;
+    const viewBottom = viewTop + scrollEl.clientHeight;
+    if (lineTop < viewTop + 16 || lineBottom > viewBottom - 16) {
+      scrollEl.scrollTop = Math.max(0, lineTop - scrollEl.clientHeight / 2 + lineEl.offsetHeight / 2);
+    }
+  }, [activeLine, activeTab, selectedLanguage]);
+
   return (
     <div
       style={{
@@ -601,7 +643,8 @@ export function BlocklyEditor({
         style={{
           position: 'relative',
           width: '100%',
-          height: '420px',
+          height: activeTab === 'blocks' ? '420px' : 'auto',
+          minHeight: '420px',
           backgroundColor: 'var(--board-bg)'
         }}
       >
@@ -620,7 +663,7 @@ export function BlocklyEditor({
           <div
             style={{
               width: '100%',
-              height: '100%',
+              minHeight: '420px',
               display: 'flex',
               flexDirection: 'column',
               boxSizing: 'border-box',
@@ -631,8 +674,10 @@ export function BlocklyEditor({
             <div
               style={{
                 display: 'flex',
+                flexWrap: 'wrap',
                 justifyContent: 'space-between',
                 alignItems: 'center',
+                gap: '0.45rem',
                 padding: '0.5rem 1rem',
                 borderBottom: '1px solid var(--border-subtle)',
                 backgroundColor: 'var(--bg-secondary)',
@@ -640,12 +685,26 @@ export function BlocklyEditor({
                 fontFamily: 'var(--font-mono)'
               }}
             >
-              <div style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div
+                data-testid="code-runtime-status"
+                title={runtimeBadge.tooltip}
+                style={{
+                  color: 'var(--text-muted)',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: '0.4rem'
+                }}
+              >
                 <span style={{ fontWeight: 600, color: 'var(--accent-cyan)' }}>
                   {activeMeta.label}
                 </span>
                 <span>•</span>
-                <span>{activeMeta.verifiedRunnable ? '✅ Verified Local Runtime' : '⚠️ Compiler Required'}</span>
+                <span style={{ color: activeMeta.isExecutable ? 'var(--accent-emerald, #10b981)' : 'var(--text-secondary)' }}>
+                  {runtimeBadge.ciLabel}
+                </span>
+                <span>•</span>
+                <span>{runtimeBadge.localLabel}</span>
               </div>
               {isBusy && submittedProgram && (
                 <div style={{ color: 'var(--accent-gold)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -721,9 +780,14 @@ export function BlocklyEditor({
 
             {/* Line-Numbered Code Area */}
             <div
+              ref={codeScrollRef}
+              data-testid="code-preview-scroll"
               style={{
-                flex: 1,
+                flex: '1 1 280px',
+                minHeight: '260px',
+                maxHeight: '360px',
                 overflow: 'auto',
+                position: 'relative',
                 padding: '0.75rem 0',
                 fontFamily: 'var(--font-mono)',
                 fontSize: '0.84rem',
@@ -738,6 +802,13 @@ export function BlocklyEditor({
                 return (
                   <div
                     key={lineIdx}
+                    data-line-num={lineNum}
+                    data-active-line={isLineActive ? 'true' : undefined}
+                    data-waiting-line={isWaitingLine ? 'true' : undefined}
+                    ref={(el) => {
+                      if (el) lineElementsRef.current.set(lineNum, el);
+                      else lineElementsRef.current.delete(lineNum);
+                    }}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -815,37 +886,67 @@ export function BlocklyEditor({
               })}
             </div>
 
-            {/* Syntax Explanations Callout */}
+            {/* Collapsible Syntax & Helper Guide (collapsed by default so code lines remain prominent) */}
             {generated.explanations && generated.explanations.length > 0 && (
               <div
+                data-testid="syntax-guide-panel"
                 style={{
-                  margin: '0.5rem 0.75rem 0.75rem 0.75rem',
-                  padding: '0.6rem 0.85rem',
+                  margin: '0.45rem 0.75rem 0.65rem 0.75rem',
                   backgroundColor: 'var(--bg-secondary)',
                   borderRadius: 'var(--radius-sm, 6px)',
                   border: '1px solid var(--border-subtle)',
                   fontSize: '0.74rem',
-                  color: 'var(--text-muted)'
+                  color: 'var(--text-muted)',
+                  flexShrink: 0
                 }}
               >
-                <div
+                <button
+                  type="button"
+                  data-testid="syntax-guide-toggle"
+                  aria-expanded={isGuideExpanded}
+                  onClick={() => setIsGuideExpanded((prev) => !prev)}
                   style={{
-                    fontWeight: 600,
+                    width: '100%',
+                    padding: '0.5rem 0.85rem',
+                    background: 'none',
+                    border: 'none',
                     color: 'var(--text-primary)',
-                    marginBottom: '0.3rem',
+                    fontWeight: 600,
+                    fontSize: '0.74rem',
+                    cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.35rem'
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    textAlign: 'left'
                   }}
                 >
-                  <span>💡</span>
-                  <span>Syntax & Helper Guide</span>
-                </div>
-                {generated.explanations.map((exp) => (
-                  <div key={exp.id} style={{ marginTop: '0.2rem', lineHeight: 1.4 }}>
-                    <strong style={{ color: 'var(--text-primary)' }}>{exp.title}:</strong> {exp.text}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <span>💡</span>
+                    <span>Syntax &amp; Helper Guide ({generated.explanations.length})</span>
+                  </span>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)' }}>
+                    {isGuideExpanded ? '▾ Hide' : '▸ Show'}
+                  </span>
+                </button>
+
+                {isGuideExpanded && (
+                  <div
+                    data-testid="syntax-guide-content"
+                    style={{
+                      padding: '0 0.85rem 0.6rem 0.85rem',
+                      borderTop: '1px solid var(--border-subtle)',
+                      maxHeight: '150px',
+                      overflowY: 'auto'
+                    }}
+                  >
+                    {generated.explanations.map((exp) => (
+                      <div key={exp.id} style={{ marginTop: '0.35rem', lineHeight: 1.4 }}>
+                        <strong style={{ color: 'var(--text-primary)' }}>{exp.title}:</strong> {exp.text}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
             )}
           </div>

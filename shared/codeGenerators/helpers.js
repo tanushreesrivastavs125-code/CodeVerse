@@ -595,6 +595,65 @@ export function ensureNodeIdentities(nodes, prefix = 'n') {
   });
 }
 
+const EXPRESSION_CHILD_KEYS = ['value', 'amount', 'index', 'indexA', 'indexB', 'args', 'condition', 'left', 'right', 'low', 'high'];
+
+/**
+ * Indexes nested expression node IDs (such as value-returning fn_call blocks)
+ * to their enclosing statement line in nodeLineMap so playback highlighting
+ * and recursive caller indicators stay active during expression calls/returns.
+ *
+ * @param {Array<object>} nodes
+ * @param {object} nodeLineMap
+ */
+export function indexNestedExpressionNodes(nodes, nodeLineMap) {
+  if (!Array.isArray(nodes) || !nodeLineMap || typeof nodeLineMap !== 'object') return;
+
+  const linkExpression = (expr, targetLine, parentNodeId) => {
+    if (!expr || typeof expr !== 'object') return;
+    if (Array.isArray(expr)) {
+      for (const item of expr) linkExpression(item, targetLine, parentNodeId);
+      return;
+    }
+    if (expr.nodeId && !nodeLineMap[expr.nodeId]) {
+      nodeLineMap[expr.nodeId] = {
+        nodeId: expr.nodeId,
+        blockId: expr.blockId || expr.nodeId,
+        type: expr.type || 'expr',
+        startLine: targetLine,
+        endLine: targetLine,
+        conditionLine: targetLine,
+        parentNodeId
+      };
+    }
+    for (const key of EXPRESSION_CHILD_KEYS) {
+      if (expr[key] && typeof expr[key] === 'object') {
+        linkExpression(expr[key], targetLine, parentNodeId);
+      }
+    }
+  };
+
+  for (const stmt of nodes) {
+    if (!stmt || typeof stmt !== 'object') continue;
+    const stmtMap = stmt.nodeId ? nodeLineMap[stmt.nodeId] : null;
+    if (stmtMap) {
+      const targetLine = ((stmt.type === 'if' || stmt.type === 'while') && stmtMap.conditionLine)
+        ? stmtMap.conditionLine
+        : stmtMap.startLine;
+      for (const key of EXPRESSION_CHILD_KEYS) {
+        if (stmt[key] && typeof stmt[key] === 'object') {
+          linkExpression(stmt[key], targetLine, stmt.nodeId);
+        }
+      }
+    }
+    if (Array.isArray(stmt.body)) {
+      indexNestedExpressionNodes(stmt.body, nodeLineMap);
+    }
+    if (Array.isArray(stmt.elseBody)) {
+      indexNestedExpressionNodes(stmt.elseBody, nodeLineMap);
+    }
+  }
+}
+
 /**
  * Formats an AST operand (variable reference or number literal) into target code string.
  *
