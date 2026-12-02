@@ -2,7 +2,8 @@ import {
   SUPPORTED_LANGUAGES,
   LANGUAGE_METADATA,
   normalizeLanguage,
-  ensureNodeIdentities
+  ensureNodeIdentities,
+  indexNestedExpressionNodes
 } from './helpers.js';
 import { generatePlainEnglish } from './languages/plainEnglish.js';
 import { generateJavaScript } from './languages/javascript.js';
@@ -59,7 +60,11 @@ export function generateCode(ast, language = 'javascript', options = {}) {
   const normLang = normalizeLanguage(language);
   const generator = GENERATORS[normLang] || GENERATORS.javascript;
   const identifiedAst = ensureNodeIdentities(ast);
-  return generator(identifiedAst, options);
+  const result = generator(identifiedAst, options);
+  if (result && result.nodeLineMap) {
+    indexNestedExpressionNodes(identifiedAst, result.nodeLineMap);
+  }
+  return result;
 }
 
 /**

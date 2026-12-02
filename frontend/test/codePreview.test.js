@@ -337,4 +337,160 @@ describe('Stage D: Multi-Language Code Preview & Connected Playback', () => {
     assert.ok(container.textContent.includes('Executing submitted program snapshot'));
     assert.ok(container.textContent.includes('drone.move()'));
   });
+
+  test('displays accurate interpreter vs compiler runtime wording and collapsible Syntax & Helper Guide', async () => {
+    localStorage.setItem('codeverse_preferred_language', 'python');
+    const recAst = [
+      {
+        nodeId: 'fn_sum',
+        blockId: 'b_fn',
+        type: 'fn_def',
+        name: 'sum_to',
+        params: ['n'],
+        returnsValue: true,
+        returnType: 'int',
+        body: [
+          { nodeId: 'if_b', blockId: 'b_if', type: 'if', condition: { type: 'compare', left: 'n', op: '<=', right: 0 }, body: [{ nodeId: 'r0', blockId: 'b_r0', type: 'return', value: 0 }] },
+          { nodeId: 'r1', blockId: 'b_r1', type: 'return', value: { type: 'binary_op', op: '+', left: 'n', right: { type: 'fn_call', name: 'sum_to', args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }] } } }
+        ]
+      },
+      { nodeId: 'set_ans', blockId: 'b_set', type: 'var_set', variable: 'answer', value: { type: 'fn_call', name: 'sum_to', args: ['targetN'] } }
+    ];
+
+    await act(async () => {
+      root.render(
+        React.createElement(
+          ThemeProvider,
+          null,
+          React.createElement(BlocklyEditor, {
+            level: { id: 60, title: 'Return Signal', allowRecursion: true, allowFunctionReturns: true },
+            isBusy: true,
+            submittedProgram: recAst,
+            highlightedNodeId: 'r1'
+          })
+        )
+      );
+    });
+
+    const codeTabButton = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent.includes('Your Code')
+    );
+    await act(async () => {
+      codeTabButton.click();
+    });
+
+    // Python runtime wording: CI-Verified Export + Python 3 interpreter (NOT "Compiler Required")
+    const runtimeStatus = container.querySelector('[data-testid="code-runtime-status"]');
+    assert.ok(runtimeStatus);
+    assert.ok(runtimeStatus.textContent.includes('CI-Verified Export'));
+    assert.ok(runtimeStatus.textContent.includes('Python 3 interpreter'));
+    assert.ok(!runtimeStatus.textContent.includes('Compiler Required'));
+
+    // Syntax & Helper Guide is collapsed by default
+    const guideToggle = container.querySelector('[data-testid="syntax-guide-toggle"]');
+    assert.ok(guideToggle);
+    assert.equal(guideToggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(container.querySelector('[data-testid="syntax-guide-content"]'), null);
+
+    // Code viewport maintains guaranteed minimum height & shows recursive def + call + snapshot
+    const scrollArea = container.querySelector('[data-testid="code-preview-scroll"]');
+    assert.ok(scrollArea);
+    assert.equal(scrollArea.style.minHeight, '260px');
+    assert.ok(scrollArea.textContent.includes('def sum_to(n):'));
+    assert.ok(scrollArea.textContent.includes('answer = sum_to(targetN)'));
+
+    // Expanding Syntax & Helper Guide preserves submitted snapshot & code area
+    await act(async () => {
+      guideToggle.click();
+    });
+    assert.equal(guideToggle.getAttribute('aria-expanded'), 'true');
+    assert.ok(container.querySelector('[data-testid="syntax-guide-content"]'));
+    assert.ok(scrollArea.textContent.includes('def sum_to(n):'));
+
+    // Collapsing again keeps snapshot & code intact
+    await act(async () => {
+      guideToggle.click();
+    });
+    assert.equal(guideToggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(container.querySelector('[data-testid="syntax-guide-content"]'), null);
+
+    // Switching to Plain-English distinguishes outline from executable code
+    const select = container.querySelector('select[aria-label="Select Code Language"]');
+    await act(async () => {
+      select.value = 'plainEnglish';
+      select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    assert.ok(runtimeStatus.textContent.includes('Outline'));
+    assert.ok(runtimeStatus.textContent.includes('Study outline'));
+  });
+
+  test('highlights enclosing call-site line when highlightedNodeId is a nested expression fn_call', async () => {
+    localStorage.setItem('codeverse_preferred_language', 'python');
+    const exprRecAst = [
+      {
+        nodeId: 'fn_sum',
+        blockId: 'b_fn',
+        type: 'fn_def',
+        name: 'sum_to',
+        params: ['n'],
+        returnsValue: true,
+        returnType: 'int',
+        body: [
+          { nodeId: 'if_b', blockId: 'b_if', type: 'if', condition: { type: 'compare', left: 'n', op: '<=', right: 0 }, body: [{ nodeId: 'r0', blockId: 'b_r0', type: 'return', value: 0 }] },
+          {
+            nodeId: 'r1',
+            blockId: 'b_r1',
+            type: 'return',
+            value: {
+              type: 'binary_op',
+              op: '+',
+              left: 'n',
+              right: {
+                nodeId: 'nested_call_expr',
+                blockId: 'b_nested_call',
+                type: 'fn_call',
+                name: 'sum_to',
+                args: [{ type: 'binary_op', op: '-', left: 'n', right: 1 }]
+              }
+            }
+          }
+        ]
+      },
+      {
+        nodeId: 'set_ans',
+        blockId: 'b_set',
+        type: 'var_set',
+        variable: 'answer',
+        value: { nodeId: 'top_call_expr', blockId: 'b_top_call', type: 'fn_call', name: 'sum_to', args: [3] }
+      }
+    ];
+
+    await act(async () => {
+      root.render(
+        React.createElement(
+          ThemeProvider,
+          null,
+          React.createElement(BlocklyEditor, {
+            level: { id: 60, title: 'Return Signal', allowRecursion: true, allowFunctionReturns: true },
+            isBusy: true,
+            submittedProgram: exprRecAst,
+            highlightedNodeId: 'nested_call_expr',
+            highlightedBlockId: 'b_nested_call',
+            activeFrame: { event: 'fn_call', callStack: [] }
+          })
+        )
+      );
+    });
+
+    const codeTabButton = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent.includes('Your Code')
+    );
+    await act(async () => {
+      codeTabButton.click();
+    });
+
+    const activeRow = container.querySelector('[data-active-line="true"]');
+    assert.ok(activeRow, 'Expected active line highlight for nested recursive expression fn_call');
+    assert.ok(activeRow.textContent.includes('return') && activeRow.textContent.includes('sum_to'));
+  });
 });
