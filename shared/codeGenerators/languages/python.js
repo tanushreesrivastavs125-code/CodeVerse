@@ -49,6 +49,7 @@ export function generatePython(ast, options = {}) {
   let hasWhile = false;
   let hasVariables = false;
   let hasArrays = false;
+  let hasSwap = false;
   let hasFunctions = false;
   let loopGuardCounter = 0;
 
@@ -63,13 +64,21 @@ export function generatePython(ast, options = {}) {
 
   if (isRunnable && globalVars.length > 0) {
     for (const v of globalVars) {
-      builder.addLine(0, `${v} = _cv_uninit('${v}', drone)`);
+      if (options.initialVariables && options.initialVariables[v] !== undefined) {
+        builder.addLine(0, `${v} = _cv_set(drone, '${v}', ${Math.trunc(Number(options.initialVariables[v]))})`);
+      } else {
+        builder.addLine(0, `${v} = _cv_uninit('${v}', drone)`);
+      }
     }
   }
 
   if (isRunnable && globalArrays.length > 0) {
     for (const a of globalArrays) {
-      builder.addLine(0, `${a} = []`);
+      if (options.initialArrays && Array.isArray(options.initialArrays[a])) {
+        builder.addLine(0, `${a} = _cv_arr_init(drone, '${a}', [${options.initialArrays[a].join(', ')}])`);
+      } else {
+        builder.addLine(0, `${a} = []`);
+      }
     }
   }
 
@@ -248,6 +257,26 @@ export function generatePython(ast, options = {}) {
             value: valStr
           });
         }
+      } else if (node.type === 'array_swap') {
+        hasArrays = true;
+        hasSwap = true;
+        const arrName = node.name || node.array;
+        const idxAStr = formatOperand(node.indexA !== undefined ? node.indexA : 0, 'python', options);
+        const idxBStr = formatOperand(node.indexB !== undefined ? node.indexB : 0, 'python', options);
+        const meta = {
+          blockId: node.blockId,
+          type: 'array_swap',
+          array: arrName,
+          indexA: idxAStr,
+          indexB: idxBStr
+        };
+        if (isRunnable) {
+          builder.addLine(depth, `_cv_arr_swap(drone, '${arrName}', ${arrName}, ${idxAStr}, ${idxBStr})`, node.nodeId, meta);
+        } else {
+          builder.addLine(depth, `_temp = ${arrName}[${idxAStr}]`, node.nodeId, meta);
+          builder.addLine(depth, `${arrName}[${idxAStr}] = ${arrName}[${idxBStr}]`, node.nodeId, meta);
+          builder.addLine(depth, `${arrName}[${idxBStr}] = _temp`, node.nodeId, meta);
+        }
       } else if (node.type === 'if') {
         hasSensor = true;
         const condStr = formatCondition(node.condition, node.sensor, 'python', options);
@@ -330,6 +359,14 @@ export function generatePython(ast, options = {}) {
       id: 'arrays',
       title: 'Lists and Indexing',
       text: 'Lists in Python store an ordered collection of values indexed starting at 0. Access items with items[i] and update items with items[i] = value.'
+    });
+  }
+
+  if (hasSwap) {
+    explanations.push({
+      id: 'swaps',
+      title: 'Temporary-Variable Swaps',
+      text: 'To exchange two items without losing a value, store the first value in a temporary variable (_temp = arr[a]; arr[a] = arr[b]; arr[b] = _temp) after checking both indexes.'
     });
   }
 

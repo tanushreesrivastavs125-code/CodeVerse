@@ -4,8 +4,13 @@
  */
 export function PlaybackControls({
   isBusy,
+  isPlaying = false,
+  isPaused = false,
   onLaunch,
   onReset,
+  onPause,
+  onResume,
+  onStep,
   speed = 1,
   onSpeedToggle,
   sound = false,
@@ -111,6 +116,57 @@ export function PlaybackControls({
           <span>↺</span>
           <span>{isBusy ? 'Stop & Reset' : 'Reset World'}</span>
         </button>
+
+        {(isPlaying || isPaused) && (onPause || onResume) && (
+          <button
+            type="button"
+            data-testid={isPaused ? 'playback-resume-btn' : 'playback-pause-btn'}
+            onClick={isPaused ? onResume : onPause}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              padding: '0.55rem 0.9rem',
+              minHeight: '42px',
+              backgroundColor: isPaused ? 'var(--accent-emerald, #10b981)' : 'rgba(168, 85, 247, 0.18)',
+              color: isPaused ? '#ffffff' : 'var(--accent-purple, #c084fc)',
+              fontWeight: 700,
+              fontSize: '0.85rem',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-subtle)',
+              cursor: 'pointer'
+            }}
+          >
+            <span>{isPaused ? '▶' : '⏸'}</span>
+            <span>{isPaused ? 'Play' : 'Pause'}</span>
+          </button>
+        )}
+
+        {(isPlaying || isPaused) && onStep && (
+          <button
+            type="button"
+            data-testid="playback-step-btn"
+            onClick={onStep}
+            title="Advance one execution step"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              padding: '0.55rem 0.85rem',
+              minHeight: '42px',
+              backgroundColor: 'var(--bg-secondary)',
+              color: 'var(--accent-cyan)',
+              fontWeight: 700,
+              fontSize: '0.85rem',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-subtle)',
+              cursor: 'pointer'
+            }}
+          >
+            <span>⏭</span>
+            <span>Step</span>
+          </button>
+        )}
       </div>
 
       {/* Auxiliary Controls: Speed, Sound, Map & Mentor */}

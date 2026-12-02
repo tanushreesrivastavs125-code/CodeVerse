@@ -274,6 +274,26 @@ export function compileBlockSequence(block) {
         arrSetNode.blockId = current.id;
       }
       nodes.push(arrSetNode);
+    } else if (type === 'cv_array_swap') {
+      const arrName = current.getFieldValue('NAME') || 'cells';
+      const err = getIdentifierError(arrName);
+      if (err) throw new Error(err);
+      const idxABlock = current.getInputTargetBlock ? current.getInputTargetBlock('INDEX_A') : null;
+      const indexA = extractOperand(idxABlock, 0);
+      const idxBBlock = current.getInputTargetBlock ? current.getInputTargetBlock('INDEX_B') : null;
+      const indexB = extractOperand(idxBBlock, 0);
+      const swapNode = {
+        type: 'array_swap',
+        name: arrName,
+        array: arrName,
+        indexA,
+        indexB
+      };
+      if (current.id) {
+        swapNode.nodeId = current.id;
+        swapNode.blockId = current.id;
+      }
+      nodes.push(swapNode);
     } else if (type.startsWith('cv_') && type !== 'cv_sensor' && type !== 'cv_compare' && type !== 'cv_var_get' && type !== 'cv_array_get' && type !== 'cv_array_length' && type !== 'cv_math_op' && type !== 'cv_midpoint') {
       const actionName = type.slice(3);
 
@@ -653,6 +673,13 @@ export function programToPreviewCode(ast, depth = 0) {
         const idx = formatPreviewOperand(node.index);
         const val = formatPreviewOperand(node.value);
         return `${indent}${node.name || node.array}[${idx}] = ${val};`;
+      }
+
+      if (node.type === 'array_swap') {
+        const name = node.name || node.array || 'cells';
+        const a = formatPreviewOperand(node.indexA);
+        const b = formatPreviewOperand(node.indexB);
+        return `${indent}{ const temp = ${name}[${a}]; ${name}[${a}] = ${name}[${b}]; ${name}[${b}] = temp; }`;
       }
 
       return `${indent}drone.${node.type}();`;

@@ -49,6 +49,7 @@ export function generateCpp(ast, options = {}) {
   let hasWhile = false;
   let hasVariables = false;
   let hasArrays = false;
+  let hasSwap = false;
   let hasFunctions = false;
   let loopGuardCounter = 0;
 
@@ -273,6 +274,28 @@ export function generateCpp(ast, options = {}) {
             value: valStr
           });
         }
+      } else if (node.type === 'array_swap') {
+        hasArrays = true;
+        hasSwap = true;
+        const arrName = node.name || node.array;
+        const idxAStr = formatOperand(node.indexA !== undefined ? node.indexA : 0, 'cpp', options);
+        const idxBStr = formatOperand(node.indexB !== undefined ? node.indexB : 0, 'cpp', options);
+        const meta = {
+          blockId: node.blockId,
+          type: 'array_swap',
+          array: arrName,
+          indexA: idxAStr,
+          indexB: idxBStr
+        };
+        if (isRunnable) {
+          targetBuilder.addLine(depth, `${arrName}.swap(${idxAStr}, ${idxBStr});`, node.nodeId, meta);
+        } else {
+          targetBuilder.addLine(depth, '{', node.nodeId, meta);
+          targetBuilder.addLine(depth + 1, `int temp = ${arrName}[${idxAStr}];`, node.nodeId, meta);
+          targetBuilder.addLine(depth + 1, `${arrName}[${idxAStr}] = ${arrName}[${idxBStr}];`, node.nodeId, meta);
+          targetBuilder.addLine(depth + 1, `${arrName}[${idxBStr}] = temp;`, node.nodeId, meta);
+          targetBuilder.addLine(depth, '}', node.nodeId, meta);
+        }
       } else if (node.type === 'if') {
         hasSensor = true;
         const condStr = formatCondition(node.condition, node.sensor, 'cpp', options);
@@ -359,6 +382,14 @@ export function generateCpp(ast, options = {}) {
       id: 'arrays',
       title: 'C++ Arrays and Indexing',
       text: 'In C++, std::vector or indexed arrays store elements consecutively with zero-based indexing (0 to size - 1). Read elements with arr[i] and write with arr[i] = value.'
+    });
+  }
+
+  if (hasSwap) {
+    explanations.push({
+      id: 'swaps',
+      title: 'Temporary-Variable Swaps in C++',
+      text: 'Swapping two elements stores one value in a temporary integer (int temp = arr[a]; arr[a] = arr[b]; arr[b] = temp;) after bounds checks succeed.'
     });
   }
 

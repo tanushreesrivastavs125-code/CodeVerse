@@ -218,6 +218,9 @@ export function PlaygroundView() {
     activeNodeId,
     activeFrame,
     resetWorld,
+    pausePlayback,
+    resumePlayback,
+    stepPlayback,
     releaseSubmissionLock,
     startSubmission,
     startPlayback,
@@ -743,11 +746,16 @@ export function PlaygroundView() {
       {isNarrowScreen && (
         <PlaybackControls
           isBusy={isBusy}
+          isPlaying={runState === 'playing'}
+          isPaused={runState === 'paused'}
           onLaunch={handleLaunch}
           onReset={() => {
             resetWorld();
             setLastResult(null);
           }}
+          onPause={pausePlayback}
+          onResume={resumePlayback}
+          onStep={stepPlayback}
           speed={speed}
           onSpeedToggle={toggleSpeed}
           sound={soundEnabled}
@@ -800,11 +808,16 @@ export function PlaygroundView() {
           {!isNarrowScreen && (
             <PlaybackControls
               isBusy={isBusy}
+              isPlaying={runState === 'playing'}
+              isPaused={runState === 'paused'}
               onLaunch={handleLaunch}
               onReset={() => {
                 resetWorld();
                 setLastResult(null);
               }}
+              onPause={pausePlayback}
+              onResume={resumePlayback}
+              onStep={stepPlayback}
               speed={speed}
               onSpeedToggle={toggleSpeed}
               sound={soundEnabled}

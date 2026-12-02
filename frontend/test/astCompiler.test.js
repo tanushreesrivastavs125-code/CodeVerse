@@ -339,4 +339,51 @@ describe('Blockly AST Compiler & Validation Rules', () => {
     assert.ok(preview.includes('while (low <= high) {'));
     assert.ok(preview.includes('break;'));
   });
+
+  test('compiles cv_array_swap and expression-based cv_var_set cleanly with temp-variable preview', () => {
+    const swapBlock = {
+      type: 'cv_array_swap',
+      id: 'swap_1',
+      getFieldValue: (f) => (f === 'NAME' ? 'cores' : null),
+      getInputTargetBlock: (port) => {
+        if (port === 'INDEX_A') return { type: 'cv_var_get', getFieldValue: () => 'i' };
+        if (port === 'INDEX_B') return { type: 'cv_var_get', getFieldValue: () => 'minIdx' };
+        return null;
+      },
+      getNextBlock: () => null
+    };
+
+    const setMinBlock = {
+      type: 'cv_var_set',
+      id: 'set_min',
+      getFieldValue: (f) => (f === 'VAR' ? 'minIdx' : null),
+      getInputTargetBlock: (port) => (port === 'VALUE' ? { type: 'cv_var_get', getFieldValue: () => 'i' } : null),
+      getNextBlock: () => swapBlock
+    };
+
+    const ast = compileBlockSequence(setMinBlock);
+    assert.deepEqual(ast, [
+      {
+        type: 'var_set',
+        var: 'minIdx',
+        variable: 'minIdx',
+        value: { type: 'var_get', var: 'i' },
+        nodeId: 'set_min',
+        blockId: 'set_min'
+      },
+      {
+        type: 'array_swap',
+        name: 'cores',
+        array: 'cores',
+        indexA: { type: 'var_get', var: 'i' },
+        indexB: { type: 'var_get', var: 'minIdx' },
+        nodeId: 'swap_1',
+        blockId: 'swap_1'
+      }
+    ]);
+
+    const preview = programToPreviewCode(ast);
+    assert.ok(preview.includes('let minIdx = i;'));
+    assert.ok(preview.includes('const temp = cores[i]; cores[i] = cores[minIdx]; cores[minIdx] = temp;'));
+  });
 });

@@ -16,7 +16,7 @@ export function useGamePlayback({
   onRunFinished
 }) {
   const [worldState, setWorldState] = useState(null);
-  const [runState, setRunState] = useState('idle'); // 'idle' | 'submitting' | 'playing' | 'passed' | 'failed' | 'request-error'
+  const [runState, setRunState] = useState('idle'); // 'idle' | 'submitting' | 'playing' | 'paused' | 'passed' | 'failed' | 'request-error'
   const [speed, setSpeed] = useState(1); // 1 or 2
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [result, setResult] = useState(null);
@@ -31,6 +31,16 @@ export function useGamePlayback({
   const previousLevelIdRef = useRef(null);
   const previousLevelVersionRef = useRef(null);
   const submissionLockRef = useRef(false);
+  const framesRef = useRef([]);
+  const frameIdxRef = useRef(0);
+  const finalOutcomeRef = useRef(null);
+  const activeRunGenRef = useRef(null);
+  const isPausedRef = useRef(false);
+  const speedRef = useRef(speed);
+
+  useEffect(() => {
+    speedRef.current = speed;
+  }, [speed]);
 
   // Initialize audio synthesizer once
   useEffect(() => {
@@ -64,6 +74,11 @@ export function useGamePlayback({
       previousLevelVersionRef.current = currentVersion;
       submissionLockRef.current = false;
       generationRef.current += 1;
+      framesRef.current = [];
+      frameIdxRef.current = 0;
+      finalOutcomeRef.current = null;
+      activeRunGenRef.current = null;
+      isPausedRef.current = false;
 
       if (timerRef.current) {
         clearTimeout(timerRef.current);
@@ -87,6 +102,11 @@ export function useGamePlayback({
     return () => {
       submissionLockRef.current = false;
       generationRef.current += 1;
+      framesRef.current = [];
+      frameIdxRef.current = 0;
+      finalOutcomeRef.current = null;
+      activeRunGenRef.current = null;
+      isPausedRef.current = false;
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -155,6 +175,11 @@ export function useGamePlayback({
   const resetWorld = useCallback(() => {
     submissionLockRef.current = false;
     generationRef.current += 1;
+    framesRef.current = [];
+    frameIdxRef.current = 0;
+    finalOutcomeRef.current = null;
+    activeRunGenRef.current = null;
+    isPausedRef.current = false;
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -172,36 +197,84 @@ export function useGamePlayback({
     }
   }, [level]);
 
+  const finishPlaybackRun = useCallback(
+    (finalOutcome, runGen) => {
+      if (generationRef.current !== runGen) return;
+      submissionLockRef.current = false;
+      timerRef.current = null;
+      isPausedRef.current = false;
+      framesRef.current = [];
+      activeRunGenRef.current = null;
+      setActiveBlockId(null);
+      setActiveNodeId(null);
+      setRunState(finalOutcome.passed ? 'passed' : 'failed');
+      setResult(finalOutcome);
+
+      if (audioRef.current) {
+        audioRef.current.play(finalOutcome.passed ? 'victory' : 'fail');
+      }
+
+      if (typeof onRunFinished === 'function') {
+        onRunFinished(finalOutcome);
+      }
+    },
+    [onRunFinished]
+  );
+
+  const advanceOneFrame = useCallback(
+    (runGen) => {
+      if (generationRef.current !== runGen) return false;
+      const framesList = framesRef.current;
+      const idx = frameIdxRef.current;
+      if (idx < framesList.length) {
+        const currentFrame = framesList[idx];
+        setWorldState(currentFrame);
+        setActiveFrame(currentFrame);
+        setActiveBlockId(currentFrame.blockId || null);
+        setActiveNodeId(currentFrame.nodeId || null);
+
+        if (audioRef.current && currentFrame.event && currentFrame.event !== 'ready') {
+          audioRef.current.play(currentFrame.event);
+        }
+
+        frameIdxRef.current = idx + 1;
+      }
+
+      if (frameIdxRef.current >= framesList.length) {
+        finishPlaybackRun(finalOutcomeRef.current, runGen);
+        return false;
+      }
+      return true;
+    },
+    [finishPlaybackRun]
+  );
+
+  const scheduleNextFrame = useCallback(
+    (runGen) => {
+      const delay = speedRef.current === 2 ? 160 : 320;
+      timerRef.current = setTimeout(() => {
+        if (generationRef.current !== runGen || isPausedRef.current) return;
+        const hasMore = advanceOneFrame(runGen);
+        if (hasMore && !isPausedRef.current) {
+          scheduleNextFrame(runGen);
+        }
+      }, delay);
+    },
+    [advanceOneFrame]
+  );
+
   /**
    * Executes frame-by-frame animation of server-returned frames.
    */
   const playFrames = useCallback(
     (frames, finalOutcome, runGen) => {
-      const finishRun = () => {
-        if (generationRef.current !== runGen) return;
-        submissionLockRef.current = false;
-        timerRef.current = null;
-        setActiveBlockId(null);
-        setActiveNodeId(null);
-        setRunState(finalOutcome.passed ? 'passed' : 'failed');
-        setResult(finalOutcome);
-
-        if (audioRef.current) {
-          audioRef.current.play(finalOutcome.passed ? 'victory' : 'fail');
-        }
-
-        if (typeof onRunFinished === 'function') {
-          onRunFinished(finalOutcome);
-        }
-      };
-
       // Handle empty frames response safely
       if (!frames || frames.length === 0) {
         if (generationRef.current === runGen) {
           if (finalOutcome.state) {
             setWorldState(finalOutcome.state);
           }
-          finishRun();
+          finishPlaybackRun(finalOutcome, runGen);
         } else {
           submissionLockRef.current = false;
         }
@@ -216,47 +289,67 @@ export function useGamePlayback({
       if (prefersReducedMotion) {
         if (generationRef.current === runGen) {
           const finalFrame = frames[frames.length - 1];
-          if (finalFrame) setWorldState(finalFrame);
-          finishRun();
+          if (finalFrame) {
+            setWorldState(finalFrame);
+            setActiveFrame(finalFrame);
+          }
+          finishPlaybackRun(finalOutcome, runGen);
         } else {
           submissionLockRef.current = false;
         }
         return;
       }
 
-      let frameIdx = 0;
-      const baseDelay = speed === 2 ? 160 : 320;
+      framesRef.current = frames;
+      frameIdxRef.current = 0;
+      finalOutcomeRef.current = finalOutcome;
+      activeRunGenRef.current = runGen;
+      isPausedRef.current = false;
 
-      function step() {
-        if (generationRef.current !== runGen) {
-          // Playback was cancelled or level changed; abort
-          return;
-        }
-
-        const currentFrame = frames[frameIdx];
-        setWorldState(currentFrame);
-        setActiveFrame(currentFrame);
-        setActiveBlockId(currentFrame.blockId || null);
-        setActiveNodeId(currentFrame.nodeId || null);
-
-        // Sound trigger
-        if (audioRef.current && currentFrame.event && currentFrame.event !== 'ready') {
-          audioRef.current.play(currentFrame.event);
-        }
-
-        frameIdx += 1;
-
-        if (frameIdx < frames.length) {
-          timerRef.current = setTimeout(step, baseDelay);
-        } else {
-          finishRun();
-        }
+      const hasMore = advanceOneFrame(runGen);
+      if (hasMore && !isPausedRef.current) {
+        scheduleNextFrame(runGen);
       }
-
-      step();
     },
-    [speed, onRunFinished]
+    [advanceOneFrame, scheduleNextFrame, finishPlaybackRun]
   );
+
+  const pausePlayback = useCallback(() => {
+    if (activeRunGenRef.current !== generationRef.current || isPausedRef.current) return;
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    isPausedRef.current = true;
+    setRunState('paused');
+  }, []);
+
+  const resumePlayback = useCallback(() => {
+    const runGen = activeRunGenRef.current;
+    if (runGen !== generationRef.current || !isPausedRef.current) return;
+    isPausedRef.current = false;
+    setRunState('playing');
+    if (frameIdxRef.current >= framesRef.current.length) {
+      finishPlaybackRun(finalOutcomeRef.current, runGen);
+      return;
+    }
+    const hasMore = advanceOneFrame(runGen);
+    if (hasMore && !isPausedRef.current) {
+      scheduleNextFrame(runGen);
+    }
+  }, [advanceOneFrame, scheduleNextFrame, finishPlaybackRun]);
+
+  const stepPlayback = useCallback(() => {
+    const runGen = activeRunGenRef.current;
+    if (runGen !== generationRef.current) return;
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    isPausedRef.current = true;
+    setRunState('paused');
+    advanceOneFrame(runGen);
+  }, [advanceOneFrame]);
 
   /**
    * Starts playback of a mission run result.
@@ -292,7 +385,11 @@ export function useGamePlayback({
     setSoundEnabled((s) => !s);
   }, []);
 
-  const isBusy = submissionLockRef.current || runState === 'submitting' || runState === 'playing';
+  const isBusy =
+    submissionLockRef.current ||
+    runState === 'submitting' ||
+    runState === 'playing' ||
+    runState === 'paused';
 
   return {
     worldState,
@@ -309,6 +406,9 @@ export function useGamePlayback({
     setResult,
     setRunState,
     resetWorld,
+    pausePlayback,
+    resumePlayback,
+    stepPlayback,
     acquireSubmissionLock,
     releaseSubmissionLock,
     submissionLockRef,

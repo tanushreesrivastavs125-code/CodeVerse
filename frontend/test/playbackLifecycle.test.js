@@ -554,4 +554,72 @@ describe('Mission Playback Lifecycle & Synchronous Locking (Stage A)', () => {
       assert.equal(validation.error, null);
     });
   });
+
+  describe('Pause, Play/Resume, and Step Playback Controls (Stage E5)', () => {
+    test('supports pausePlayback, stepPlayback, and resumePlayback while preserving isBusy until completion or reset', () => {
+      const origMatchMedia = window.matchMedia;
+      window.matchMedia = () => ({ matches: false });
+
+      try {
+        const hookRef = { current: null };
+        const level1 = { id: 1, title: 'Sector 1', map: ['S..G'] };
+        const finished = [];
+
+        act(() => {
+          root.render(
+            React.createElement(PlaybackHarness, {
+              level: level1,
+              hookRef,
+              onRunFinished: (out) => finished.push(out)
+            })
+          );
+        });
+
+        const frames = [
+          { x: 1, y: 1, direction: 0, event: 'ready', nodeId: 'n0' },
+          { x: 2, y: 1, direction: 0, event: 'move', nodeId: 'n1' },
+          { x: 3, y: 1, direction: 0, event: 'move', nodeId: 'n2' }
+        ];
+
+        act(() => {
+          const gen = hookRef.current.startSubmission();
+          hookRef.current.startPlayback(
+            { passed: true, stars: 3, frames, earned: { xp: 100, coins: 25 } },
+            gen
+          );
+        });
+
+        // First frame shown immediately, now pause
+        assert.equal(hookRef.current.runState, 'playing');
+        assert.equal(hookRef.current.worldState.x, 1);
+
+        act(() => {
+          hookRef.current.pausePlayback();
+        });
+        assert.equal(hookRef.current.runState, 'paused');
+        assert.equal(hookRef.current.isBusy, true, 'isBusy must stay true while paused');
+        assert.equal(finished.length, 0);
+
+        // Step advances to frame 2 cleanly without completing early
+        act(() => {
+          hookRef.current.stepPlayback();
+        });
+        assert.equal(hookRef.current.runState, 'paused');
+        assert.equal(hookRef.current.worldState.x, 2);
+        assert.equal(hookRef.current.activeNodeId, 'n1');
+        assert.equal(finished.length, 0);
+
+        // Resume plays through final frame and finishes
+        act(() => {
+          hookRef.current.resumePlayback();
+        });
+        assert.equal(hookRef.current.worldState.x, 3);
+        assert.equal(hookRef.current.runState, 'passed');
+        assert.equal(hookRef.current.isBusy, false);
+        assert.equal(finished.length, 1);
+      } finally {
+        window.matchMedia = origMatchMedia;
+      }
+    });
+  });
 });

@@ -404,4 +404,22 @@ describe('Stage D: Multi-Language Code Generators & Connected Previews', () => {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  test('array_swap generates temporary-variable snippet logic and swap explanations across all 6 languages', () => {
+    const swapAst = [
+      { type: 'array_init', name: 'cells', values: [9, 3] },
+      { type: 'array_swap', name: 'cells', indexA: 0, indexB: 1 }
+    ];
+
+    for (const lang of SUPPORTED_LANGUAGES) {
+      const res = generateCode(swapAst, lang);
+      assert.ok(res.code.length > 0, `${lang} code must be non-empty`);
+      assert.ok(res.explanations.some((e) => e.id === 'swaps'), `${lang} must include swaps explanation`);
+      if (lang === 'plainEnglish') {
+        assert.ok(res.code.includes('Swap items at index 0 and index 1 in "cells"'));
+      } else {
+        assert.ok(res.code.includes('temp') && res.code.includes('cells'), `${lang} snippet must show temp-variable swap logic`);
+      }
+    }
+  });
 });
