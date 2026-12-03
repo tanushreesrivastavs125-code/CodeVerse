@@ -117,11 +117,85 @@ export function validateConfig(rawEnv = process.env) {
         'Invalid MONGODB_URI. Connection string must start with "mongodb://" or "mongodb+srv://".'
       );
     } else {
+      if (nodeEnv === 'production' && trimmedUri.startsWith('mongodb://')) {
+        const hasReplicaSetParam = /[?&]replicaSet=[^&#]+/i.test(trimmedUri);
+        if (!hasReplicaSetParam) {
+          errors.push(
+            'Production MONGODB_URI using "mongodb://" must include a replicaSet query parameter (or use "mongodb+srv://") because ACID transactions require a replica set.'
+          );
+        }
+      }
       mongoUri = trimmedUri;
     }
   } else if (nodeEnv !== 'production') {
     // Sensible development and test default
     mongoUri = 'mongodb://localhost:27017/codeverse';
+  }
+
+  // 5. Proxy & HTTP Cookie configuration
+  let trustProxy = false;
+  if (rawEnv.TRUST_PROXY !== undefined && rawEnv.TRUST_PROXY !== '') {
+    const rawProxy = String(rawEnv.TRUST_PROXY).trim();
+    const lowerProxy = rawProxy.toLowerCase();
+    if (lowerProxy === 'true') {
+      trustProxy = true;
+    } else if (lowerProxy === 'false') {
+      trustProxy = false;
+    } else if (/^\d+$/.test(rawProxy)) {
+      const hops = Number.parseInt(rawProxy, 10);
+      trustProxy = hops > 0 ? hops : false;
+    } else if (['loopback', 'linklocal', 'uniquelocal'].includes(lowerProxy)) {
+      trustProxy = lowerProxy;
+    } else {
+      errors.push(
+        `Invalid TRUST_PROXY "${rawProxy}". Allowed values: false, true, a non-negative integer hop count, loopback, linklocal, or uniquelocal.`
+      );
+    }
+  }
+
+  let cookieSecure = nodeEnv === 'production';
+  if (rawEnv.COOKIE_SECURE !== undefined && rawEnv.COOKIE_SECURE !== '') {
+    const rawSecure = String(rawEnv.COOKIE_SECURE).trim().toLowerCase();
+    if (rawSecure === 'true') {
+      cookieSecure = true;
+    } else if (rawSecure === 'false') {
+      cookieSecure = false;
+    } else if (rawSecure === 'auto') {
+      cookieSecure = 'auto';
+    } else {
+      errors.push(
+        `Invalid COOKIE_SECURE "${rawEnv.COOKIE_SECURE}". Allowed values: true, false, or auto.`
+      );
+    }
+  }
+
+  let cookieSameSite = nodeEnv === 'production' ? 'strict' : 'lax';
+  if (rawEnv.COOKIE_SAME_SITE !== undefined && rawEnv.COOKIE_SAME_SITE !== '') {
+    const rawSameSite = String(rawEnv.COOKIE_SAME_SITE).trim().toLowerCase();
+    if (rawSameSite === 'strict' || rawSameSite === 'lax' || rawSameSite === 'none') {
+      if (rawSameSite === 'none' && cookieSecure !== true) {
+        errors.push('COOKIE_SAME_SITE="none" requires COOKIE_SECURE=true.');
+      }
+      cookieSameSite = rawSameSite;
+    } else {
+      errors.push(
+        `Invalid COOKIE_SAME_SITE "${rawEnv.COOKIE_SAME_SITE}". Allowed values: strict, lax, or none.`
+      );
+    }
+  }
+
+  let serveFrontend = nodeEnv === 'production';
+  if (rawEnv.SERVE_FRONTEND !== undefined && rawEnv.SERVE_FRONTEND !== '') {
+    const rawServe = String(rawEnv.SERVE_FRONTEND).trim().toLowerCase();
+    if (rawServe === 'true') {
+      serveFrontend = true;
+    } else if (rawServe === 'false') {
+      serveFrontend = false;
+    } else {
+      errors.push(
+        `Invalid SERVE_FRONTEND "${rawEnv.SERVE_FRONTEND}". Allowed values: true or false.`
+      );
+    }
   }
 
   if (errors.length > 0) {
@@ -139,7 +213,11 @@ export function validateConfig(rawEnv = process.env) {
     corsOrigins,
     mongoUri,
     jwtSecret,
-    jwtExpiresIn
+    jwtExpiresIn,
+    trustProxy,
+    cookieSecure,
+    cookieSameSite,
+    serveFrontend
   };
 }
 

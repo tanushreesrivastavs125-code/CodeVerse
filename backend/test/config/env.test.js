@@ -153,4 +153,48 @@ describe('Environment Configuration Validation', () => {
       (err) => err instanceof ConfigurationError && err.message.includes('protocol must be http or https')
     );
   });
+
+  test('requires replicaSet query parameter for mongodb:// URIs in production', () => {
+    assert.throws(
+      () => validateConfig({ NODE_ENV: 'production', MONGODB_URI: 'mongodb://db.example.com:27017/codeverse' }),
+      (err) => err instanceof ConfigurationError && err.message.includes('replicaSet query parameter')
+    );
+
+    const validRs = validateConfig({
+      NODE_ENV: 'production',
+      MONGODB_URI: 'mongodb://db1.example.com:27017/codeverse?replicaSet=rs0'
+    });
+    assert.equal(validRs.nodeEnv, 'production');
+    assert.equal(validRs.cookieSecure, true);
+    assert.equal(validRs.cookieSameSite, 'strict');
+    assert.equal(validRs.serveFrontend, true);
+  });
+
+  test('validates TRUST_PROXY, COOKIE_SECURE, COOKIE_SAME_SITE, and SERVE_FRONTEND cleanly', () => {
+    const valid = validateConfig({
+      NODE_ENV: 'production',
+      MONGODB_URI: 'mongodb+srv://cluster0.example.mongodb.net/codeverse',
+      TRUST_PROXY: '1',
+      COOKIE_SECURE: 'auto',
+      COOKIE_SAME_SITE: 'lax',
+      SERVE_FRONTEND: 'true'
+    });
+    assert.equal(valid.trustProxy, 1);
+    assert.equal(valid.cookieSecure, 'auto');
+    assert.equal(valid.cookieSameSite, 'lax');
+    assert.equal(valid.serveFrontend, true);
+
+    assert.throws(
+      () => validateConfig({ TRUST_PROXY: 'invalid_preset' }),
+      (err) => err instanceof ConfigurationError && err.message.includes('Invalid TRUST_PROXY')
+    );
+    assert.throws(
+      () => validateConfig({ COOKIE_SECURE: 'sometimes' }),
+      (err) => err instanceof ConfigurationError && err.message.includes('Invalid COOKIE_SECURE')
+    );
+    assert.throws(
+      () => validateConfig({ COOKIE_SAME_SITE: 'none', COOKIE_SECURE: 'false' }),
+      (err) => err instanceof ConfigurationError && err.message.includes('COOKIE_SAME_SITE="none" requires COOKIE_SECURE=true')
+    );
+  });
 });

@@ -93,8 +93,11 @@ export function csrfProtection(req, _res, next) {
     }
 
     // Check if origin is allowed or is exact same-host as the requested server
-    const isSameHost = host && normalizeOrigin(`http://${host}`)?.endsWith(`//${host}`);
-    const matchesReqHost = isSameHost && new URL(normalizedOrigin).host === host;
+    const normalizedHost = host ? host.toLowerCase() : null;
+    const isSameHost = normalizedHost && normalizeOrigin(`http://${normalizedHost}`)?.endsWith(`//${normalizedHost}`);
+    const originUrl = new URL(normalizedOrigin);
+    const protocolMatches = !req.protocol || originUrl.protocol === `${req.protocol.toLowerCase()}:`;
+    const matchesReqHost = Boolean(isSameHost && originUrl.host === normalizedHost && protocolMatches);
 
     if (!isAllowedOrigin(normalizedOrigin, config.corsOrigins, config.nodeEnv) && !matchesReqHost) {
       return next(
@@ -113,7 +116,10 @@ export function csrfProtection(req, _res, next) {
         return next(new AppError('Forbidden: malformed Referer header.', 403, 'CSRF_ORIGIN_INVALID'));
       }
 
-      const matchesReqHost = host && new URL(normalizedReferer).host === host;
+      const normalizedHost = host ? host.toLowerCase() : null;
+      const refererUrl = new URL(normalizedReferer);
+      const protocolMatches = !req.protocol || refererUrl.protocol === `${req.protocol.toLowerCase()}:`;
+      const matchesReqHost = Boolean(normalizedHost && refererUrl.host === normalizedHost && protocolMatches);
       if (!isAllowedOrigin(normalizedReferer, config.corsOrigins, config.nodeEnv) && !matchesReqHost) {
         return next(
           new AppError(

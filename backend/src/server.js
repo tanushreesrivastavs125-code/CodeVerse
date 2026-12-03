@@ -1,14 +1,16 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import app from './app.js';
-import { config } from './config/env.js';
+import { config, ConfigurationError } from './config/env.js';
 import { connectDatabase, disconnectDatabase, sanitizeErrorMessage } from './config/database.js';
 import { validateJwtConfig } from './config/jwt.js';
 import { ensureCampaignProgressIndexes } from './models/CampaignProgress.js';
+import { canUseTransactions } from './services/rewardService.js';
 
 let isShuttingDown = false;
 let sigintListener = null;
 let sigtermListener = null;
+let sigbreakListener = null;
 
 /**
  * Executes graceful shutdown of the HTTP server and database connections.
@@ -87,9 +89,15 @@ export function registerShutdownHandlers(server) {
   sigtermListener = () => {
     shutdown(server, 'SIGTERM');
   };
+  sigbreakListener = () => {
+    shutdown(server, 'SIGBREAK');
+  };
 
   process.once('SIGINT', sigintListener);
   process.once('SIGTERM', sigtermListener);
+  if (process.platform === 'win32') {
+    process.once('SIGBREAK', sigbreakListener);
+  }
 }
 
 /**
@@ -103,6 +111,10 @@ export function unregisterShutdownHandlers() {
   if (sigtermListener) {
     process.removeListener('SIGTERM', sigtermListener);
     sigtermListener = null;
+  }
+  if (sigbreakListener) {
+    process.removeListener('SIGBREAK', sigbreakListener);
+    sigbreakListener = null;
   }
 }
 
@@ -135,16 +147,25 @@ export async function startServer(port = config.port, options = {}) {
     try {
       await connectDatabase(mongoUri, dbOptions);
       console.log('[Server] MongoDB connected successfully.');
+      if (nodeEnv === 'production' && !canUseTransactions()) {
+        await disconnectDatabase();
+        throw new ConfigurationError(
+          'Production environment requires a MongoDB replica-set connection supporting multi-document ACID transactions.'
+        );
+      }
       try {
         await ensureCampaignProgressIndexes();
       } catch (idxErr) {
         console.warn(`[Server] CampaignProgress index initialization notice: ${sanitizeErrorMessage(idxErr)}`);
       }
     } catch (err) {
-      // Degraded mode rationale:
-      // Aligns with Step 0 design where database availability is non-blocking for process boot.
-      // Allows the server to service basic health probes and client status checks even if MongoDB
-      // is temporarily offline or in a container initialization window.
+      if (nodeEnv === 'production') {
+        throw err instanceof ConfigurationError
+          ? err
+          : new Error(`Production database connection failed: ${sanitizeErrorMessage(err)}`);
+      }
+      // Degraded mode rationale (development / test only):
+      // Allows non-production inspection/tests to boot when MongoDB is offline.
       console.warn(`[Server] Non-fatal database initialization notice: ${sanitizeErrorMessage(err)}. Running in degraded mode.`);
     }
   }

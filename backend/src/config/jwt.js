@@ -12,14 +12,18 @@ export const AUTH_COOKIE_NAME = 'token';
  * Returns standard cookie options for HTTP-only JWT browser authentication.
  *
  * @param {object} [overrides]
+ * @param {import('express').Request | null} [req]
  * @returns {object} Express cookie configuration
  */
-export function getAuthCookieOptions(overrides = {}) {
+export function getAuthCookieOptions(overrides = {}, req = null) {
   const isProduction = config.nodeEnv === 'production';
+  const secure = config.cookieSecure === 'auto'
+    ? Boolean(req?.secure)
+    : Boolean(config.cookieSecure ?? isProduction);
   return {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
+    secure,
+    sameSite: config.cookieSameSite || (isProduction ? 'strict' : 'lax'),
     path: '/',
     maxAge: 24 * 60 * 60 * 1000,
     ...overrides

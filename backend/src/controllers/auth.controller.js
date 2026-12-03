@@ -11,7 +11,7 @@ import { AppError } from '../middleware/errorHandler.js';
 export async function register(req, res, next) {
   try {
     const result = await authService.register(req.body);
-    res.cookie(AUTH_COOKIE_NAME, result.token, getAuthCookieOptions());
+    res.cookie(AUTH_COOKIE_NAME, result.token, getAuthCookieOptions({}, req));
     res.status(201).json({
       success: true,
       data: result
@@ -30,7 +30,7 @@ export async function register(req, res, next) {
 export async function login(req, res, next) {
   try {
     const result = await authService.login(req.body);
-    res.cookie(AUTH_COOKIE_NAME, result.token, getAuthCookieOptions());
+    res.cookie(AUTH_COOKIE_NAME, result.token, getAuthCookieOptions({}, req));
     res.status(200).json({
       success: true,
       data: result
@@ -98,7 +98,7 @@ export async function guest(req, res, next) {
     }
 
     const result = await authService.createOrResumeGuest(existingUserId);
-    res.cookie(AUTH_COOKIE_NAME, result.token, getAuthCookieOptions());
+    res.cookie(AUTH_COOKIE_NAME, result.token, getAuthCookieOptions({}, req));
     res.status(result.isExisting ? 200 : 201).json({
       success: true,
       data: result
@@ -115,9 +115,9 @@ export async function guest(req, res, next) {
  *
  * @type {import('express').RequestHandler}
  */
-export function logout(_req, res) {
+export function logout(req, res) {
   res.clearCookie(AUTH_COOKIE_NAME, {
-    ...getAuthCookieOptions(),
+    ...getAuthCookieOptions({}, req),
     maxAge: 0
   });
   res.status(200).json({
