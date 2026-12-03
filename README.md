@@ -737,6 +737,15 @@ npm run start:external
 - Pre-flights connection to the external cluster before launching.
 - Strict policy: **never** silently falls back to local database if external connection fails.
 
+#### Option D: Production Preview Server
+Serve the built React bundle (`frontend/dist`) and Express `/api/*` from the same origin against an external MongoDB replica set (without Vite or local managed `mongod`):
+```bash
+npm ci
+npm run build:frontend
+npm run start:prod
+```
+See [docs/PRODUCTION_PREVIEW.md](docs/PRODUCTION_PREVIEW.md) for the complete production configuration, TLS cookie/proxy guidance, database backup/restore commands, and release checklist.
+
 #### Stopping Running Processes
 Press `Ctrl+C` in the terminal where the launcher is running, or run from another terminal:
 ```bash

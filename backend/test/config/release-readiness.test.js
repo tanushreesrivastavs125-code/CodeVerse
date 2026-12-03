@@ -100,11 +100,13 @@ describe('Release Readiness & Launcher Utilities Suite', () => {
       assert.strictEqual(frontendPkg.engines?.node, '>=20.19.0');
     });
 
-    it('verifies root package.json provides start, start:local, start:external, stop, and verify scripts', () => {
+    it('verifies root package.json provides start, start:local, start:external, start:prod, healthcheck, stop, and verify scripts', () => {
       const rootPkg = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
       assert.ok(rootPkg.scripts.start);
       assert.ok(rootPkg.scripts['start:local']);
       assert.ok(rootPkg.scripts['start:external']);
+      assert.ok(rootPkg.scripts['start:prod']);
+      assert.ok(rootPkg.scripts.healthcheck);
       assert.ok(rootPkg.scripts.stop);
       assert.ok(rootPkg.scripts.verify);
       assert.ok(rootPkg.scripts['setup:env']);

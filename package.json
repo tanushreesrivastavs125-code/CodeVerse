@@ -15,6 +15,8 @@
     "start": "node scripts/launcher.mjs --local",
     "start:local": "node scripts/launcher.mjs --local",
     "start:external": "node scripts/launcher.mjs --external",
+    "start:prod": "node scripts/start-prod.mjs",
+    "healthcheck": "node scripts/check-health.mjs",
     "stop": "node scripts/launcher.mjs --stop",
     "setup:env": "node scripts/setup-env.mjs",
     "dev:backend": "npm --workspace=backend run dev",
